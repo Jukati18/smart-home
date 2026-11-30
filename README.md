@@ -12,8 +12,8 @@ SmartHome cho phép theo dõi nhiệt độ, độ ẩm, hiện diện trong ph�
 |---|---|---|---|
 | CB-01 | Nhiệt độ, độ ẩm (DHT22) | Việt | `features/CB-01_nhiet-do-do-am` |
 | NC-02 | Hiện diện (radar HLK-LD2410C) | Việt | `features/NC-02_hien-dien` |
-| NC-04 | Lưu và hiển thị lịch sử hoạt động | Việt | `features/NC-04_lich-su-hoat-dong` |
-| NC-10 | Website tự xây (khung chung) | Việt | `App.jsx`, `components/`, `pages/`, `styles.css`, `backend/src/server.js`, `ws/`, `mqtt/` |
+| NC-04 | Lưu và hiển thị lịch sử hoạt động | Việt | `features/NC-04_lich-su-hoat-dong`, `backend/src/db/` |
+| NC-10 | Website tự xây (khung chung) | Việt | `App.jsx`, `components/`, `pages/`, `lib/`, `hooks/`, `styles.css`, `backend/src/server.js`, `ws/`, `mqtt/` |
 | CB-02 | Bật/tắt quạt (relay) | Tùng | `features/CB-02_quat` |
 | NC-01 | Giọng nói trên chip (INMP441 + WS2812) | Tùng | Chạy trên ESP32-S3, không có trang web |
 | NC-08 | Chatbot (Gemini API) | Tùng | `features/NC-08_chatbot` |
@@ -32,12 +32,14 @@ Quy ước mã: **CB** = chức năng căn bản, **NC-xx** = chức năng nâng
 ```
 Thiết bị Input ──► ESP32-S3 ──MQTT──► Backend (Node/Express) ──WebSocket──► Frontend (React)
 Frontend (React) ──REST API──► Backend ──MQTT──► ESP32-S3 ──► Thiết bị Output
+                                  │
+                                  └──► MongoDB Atlas (readings, events) ──REST API──► Frontend
 ```
 
 - **MQTT Broker:** HiveMQ Cloud (TLS, cổng 8883, có tài khoản).
 - **Backend:** Express (REST) + WebSocket + MQTT client chạy chung một server, cổng `3000`.
 - **Frontend:** React + Vite, cổng `5173`.
-- **Cơ sở dữ liệu (kế hoạch):** MongoDB Atlas, gồm `users`, `readings` (time-series), `events`.
+- **Cơ sở dữ liệu:** MongoDB Atlas (gói miễn phí M0), gồm `readings` (time-series), `events`, và `users` (NC-09, chưa làm).
 - **Dịch vụ ngoài (kế hoạch):** Telegram Bot API, Google Gemini API.
 
 ### Topic MQTT ("hợp đồng" giữa ESP32 và backend)
@@ -59,6 +61,17 @@ Frontend (React) ──REST API──► Backend ──MQTT──► ESP32-S3 �
 
 Backend kiểm tra dữ liệu hợp lệ, tự gắn `ts` (thời gian backend, không phụ thuộc đồng hồ ESP), rồi đẩy xuống web qua WebSocket dạng `{type:"env", temperature, humidity, ts}`. `ws/hub.js` nhớ tin mới nhất theo từng `type` để người vừa mở web thấy giá trị ngay, không phải chờ 5 giây.
 
+### Dữ liệu trong MongoDB (NC-04)
+
+| Collection | Loại | Nội dung mỗi dòng |
+|---|---|---|
+| `readings` | Time-series (`timeField: ts`, `metaField: meta`) | `{ ts: Date, meta: {sensor:"dht22"}, temperature, humidity }`, **trung bình mỗi 1 phút** |
+| `events` | Collection thường (index `ts` giảm dần) | `{ ts: Date, type, device, event, source }` |
+
+- Web vẫn nhận nhiệt độ/độ ẩm **mỗi 5 giây** qua WebSocket (hiển thị tức thì). Backend gom trung bình **mỗi 1 phút** mới ghi DB để tiết kiệm dung lượng (Atlas M0 chỉ có 512 MB).
+- `type` của `events` là mã máy đọc để thống kê: `fan`, `curtain`, `motion`. `device`, `event`, `source` là chữ hiển thị trên web (`source`: `Website`, `Chatbot`, `Radar`).
+- Hai collection được **tự tạo** khi backend khởi động (`backend/src/db/mongo.js`), không cần tạo tay trên Atlas.
+
 ---
 
 ## 3. Trạng thái hiện tại
@@ -67,10 +80,14 @@ Backend kiểm tra dữ liệu hợp lệ, tự gắn `ts` (thời gian backend,
 |---|---|
 | CB-01 (fake-dht22 → MQTT → backend → WebSocket → thẻ nhiệt độ) | Chạy thật |
 | Khung website (routing, layout, 6 trang, `ProtectedRoute`) | Xong |
-| Các thẻ khác (quạt, rèm, hiện diện, lịch sử, biểu đồ, chatbot, cài đặt, tài khoản) | Mới là giao diện, dữ liệu giả, có `TODO` trong từng file |
+| NC-04: kết nối MongoDB Atlas, tự tạo `readings` + `events` | Chạy thật |
+| NC-04: gom trung bình 1 phút ghi `readings` | Chạy thật |
+| NC-04: API `/api/events`, `/api/summary/today` + 3 thẻ lịch sử trên web | Chạy thật (chưa có JWT, chờ NC-09) |
+| Ghi sự kiện quạt/rèm vào `events` | Chờ Tùng (CB-02) và K' Vớn (CB-03) gọi `logEvent()` |
+| Ghi sự kiện chuyển động | Chờ NC-02 (Việt, tuần 2) |
+| Các thẻ khác (quạt, rèm, hiện diện, biểu đồ, chatbot, cài đặt, tài khoản) | Mới là giao diện, dữ liệu giả, có `TODO` trong từng file |
 | MQTT publish lệnh quạt/rèm | Chưa có (mới subscribe) |
 | Đăng nhập | Đang dùng token giả `dev-token`, chờ NC-09 |
-| Database (`backend/src/db/`) | Chưa có code |
 
 ---
 
@@ -81,25 +98,34 @@ smart-home/
 ├── Quy đinh đồ án.md, SmartHome.md      # Quy định và thuyết minh dự án
 ├── backend/
 │   ├── .env.example
-│   ├── package.json
-│   ├── tools/fake-dht22.js              # Giả lập ESP32 + DHT22 (CB-01)
+│   ├── package.json, package-lock.json
+│   ├── tools/
+│   │   ├── fake-dht22.js                # Giả lập ESP32 + DHT22 (CB-01)
+│   │   └── seed-events.js               # Chèn sự kiện giả để thử giao diện (NC-04)
 │   └── src/
-│       ├── config.js                    # Đọc .env, khai báo topic MQTT
-│       ├── server.js                    # Điểm vào: Express + WebSocket + MQTT
+│       ├── config.js                    # Đọc .env, khai báo topic MQTT và cấu hình MongoDB
+│       ├── server.js                    # Điểm vào: Express + WebSocket + MQTT + MongoDB
 │       ├── mqtt/client.js               # Kết nối broker, subscribe, chuyển tin cho server
 │       ├── ws/hub.js                    # WebSocket: broadcast + nhớ tin mới nhất
-│       ├── db/                          # (trống) MongoDB, NC-04
+│       ├── db/mongo.js                  # Kết nối MongoDB Atlas, tự tạo collection (dùng chung cả nhóm)
 │       └── features/                    # Logic backend theo chức năng
 │           ├── CB-01_nhiet-do-do-am/envHandler.js
-│           └── CB-02, CB-03, NC-02, NC-04, NC-06, NC-08, NC-09 (đang trống)
+│           ├── NC-04_lich-su-hoat-dong/
+│           │   ├── readingsAggregator.js   # Gom trung bình 1 phút -> readings
+│           │   ├── eventsRepo.js           # logEvent(), getEvents(), getTodaySummary()
+│           │   └── eventsRoutes.js         # GET /api/events, GET /api/summary/today
+│           └── CB-02, CB-03, NC-02, NC-06, NC-08, NC-09 (đang trống)
 └── frontend/
     ├── index.html, vite.config.js, package.json
     └── src/
         ├── main.jsx                     # Điểm vào React, bọc BrowserRouter
         ├── App.jsx                      # Bảng định tuyến URL → trang
         ├── styles.css
+        ├── lib/api.js                   # Hàm apiGet() gọi REST API backend
         ├── components/                  # Card, Layout (thanh menu ngang), ProtectedRoute
-        ├── hooks/useSocket.js           # Hook nhận dữ liệu realtime qua WebSocket
+        ├── hooks/
+        │   ├── useSocket.js             # Nhận dữ liệu realtime qua WebSocket
+        │   └── useApi.js                # Lấy dữ liệu từ REST API, tự làm mới theo chu kỳ
         ├── pages/                       # Dashboard, History, Chatbot, Settings, Account, AuthPage
         └── features/                    # Component theo chức năng, mỗi người một thư mục
 ```
@@ -110,7 +136,16 @@ Mỗi trang trong `pages/` chỉ ghép các thẻ từ `features/`, nên code c�
 
 ## 5. Cài đặt và chạy
 
-Yêu cầu: **Node.js ≥ 18** và một tài khoản MQTT broker (nhóm dùng HiveMQ Cloud).
+Yêu cầu: **Node.js ≥ 18**, một tài khoản MQTT broker (nhóm dùng HiveMQ Cloud) và một cluster MongoDB Atlas (gói M0 miễn phí).
+
+> Thư viện Node được khai báo trong `package.json` và khóa phiên bản trong `package-lock.json`. Chỉ cần `npm install`, **không có** `requirements.txt` cho backend/frontend (file đó chỉ dùng cho worker Python của NC-11).
+
+### Dựng MongoDB Atlas (làm một lần, cả nhóm dùng chung)
+
+1. Tạo cluster **M0 (Free)**, region gần Việt Nam (Singapore).
+2. **Database Access** → thêm user với quyền *Read and write to any database*. Nên đặt mật khẩu chỉ gồm chữ và số (ký tự đặc biệt như `@`, `#`, `/` phải mã hóa URL, nếu không chuỗi kết nối sẽ lỗi).
+3. **Network Access** → *Allow access from anywhere* (`0.0.0.0/0`) khi dev.
+4. **Connect → Drivers → Node.js** → copy chuỗi `mongodb+srv://...` vào `MONGODB_URI` trong `.env` (xem mục 6).
 
 ### Backend
 
@@ -128,7 +163,7 @@ cp .env.example .env
 copy .env.example .env
 ```
 
-Điền thông tin broker thật vào `.env` (xem mục 6), rồi chạy:
+Điền thông tin broker và MongoDB thật vào `.env` (xem mục 6), rồi chạy:
 
 ```bash
 npm run dev     # chạy và tự khởi động lại khi sửa code (node --watch)
@@ -136,7 +171,7 @@ npm run dev     # chạy và tự khởi động lại khi sửa code (node --wa
 npm start       # chạy bình thường
 ```
 
-Kiểm tra server: mở `http://localhost:3000/api/health`, kết quả đúng là `{"ok":true}`.
+Khi chạy đúng sẽ thấy `[DB] đã kết nối MongoDB Atlas` và `[MQTT] đã kết nối broker`. Kiểm tra server: mở `http://localhost:3000/api/health`, kết quả đúng là `{"ok":true}`.
 
 ### Giả lập cảm biến (khi chưa có phần cứng)
 
@@ -147,7 +182,16 @@ cd backend
 npm run sim
 ```
 
-Script dùng chung `.env` với backend nên **bắt buộc đã điền thông tin broker**. Mỗi 5 giây nó publish một tin lên `smarthome/sensor/env`.
+Script dùng chung `.env` với backend nên **bắt buộc đã điền thông tin broker**. Mỗi 5 giây nó publish một tin lên `smarthome/sensor/env`. Để chạy hơn 2 phút thì collection `readings` sẽ có dòng trung bình đầu tiên.
+
+### Chèn sự kiện giả (thử giao diện lịch sử)
+
+```bash
+cd backend
+npm run seed
+```
+
+Thêm 3 sự kiện mẫu (quạt, chuyển động, rèm) vào collection `events`. Dùng khi Tùng/K' Vớn chưa làm xong phần ghi sự kiện.
 
 ### Frontend
 
@@ -157,7 +201,7 @@ npm install
 npm run dev
 ```
 
-Mở `http://localhost:5173`. Ở trang đăng nhập bấm "Đăng nhập" (token giả) để vào Dashboard, thẻ **Nhiệt độ, độ ẩm** sẽ cập nhật mỗi 5 giây.
+Mở `http://localhost:5173`. Ở trang đăng nhập bấm "Đăng nhập" (token giả) để vào Dashboard. Thẻ **Nhiệt độ, độ ẩm** cập nhật mỗi 5 giây. Thẻ **Hoạt động gần đây**, **Nhật ký hoạt động** và **Tổng quan hôm nay** lấy dữ liệu từ MongoDB.
 
 ---
 
@@ -170,27 +214,50 @@ PORT=3000
 MQTT_URL=mqtts://xxxxxxxx.s1.eu.hivemq.cloud:8883
 MQTT_USERNAME=ten_user
 MQTT_PASSWORD=mat_khau
+MONGODB_URI=mongodb+srv://user:pass@cluster0.xxxxx.mongodb.net/
+MONGODB_DB=smarthome
 ```
 
 Frontend tùy chọn, tạo `frontend/.env` nếu backend không chạy ở `localhost:3000`:
 
 ```env
 VITE_WS_URL=ws://localhost:3000/ws
+VITE_API_URL=http://localhost:3000
 ```
 
-Lưu ý: `.env` đã nằm trong `.gitignore`, **không commit** mật khẩu broker. Các biến sẽ bổ sung khi các thành viên làm xong (MongoDB, JWT, Telegram, Gemini) và phải cập nhật vào cả `.env.example`.
+Lưu ý: `.env` đã nằm trong `.gitignore`, **không commit** mật khẩu broker hay chuỗi kết nối MongoDB. Các biến sẽ bổ sung khi các thành viên làm xong (JWT, Telegram, Gemini) và phải cập nhật vào cả `.env.example`.
 
 ---
 
-## 7. Công cụ giả lập (`backend/tools/fake-dht22.js`)
+## 7. API REST
+
+Backend chạy ở `http://localhost:3000`. Hiện chưa có JWT, sẽ bổ sung khi NC-09 xong.
+
+| Method | Đường dẫn | Mô tả | Chức năng |
+|---|---|---|---|
+| GET | `/api/health` | Kiểm tra server sống, trả `{"ok":true}` | NC-10 |
+| GET | `/api/events?page=&limit=` | Nhật ký sự kiện, mới nhất trước, có phân trang (`limit` tối đa 50). Trả `{items, total, page, pages}` | NC-04 |
+| GET | `/api/summary/today` | Trung bình nhiệt/ẩm, số lượt điều khiển (quạt + rèm), số lần chuyển động **từ 0h hôm nay**. Giá trị trung bình là `null` nếu hôm nay chưa có dữ liệu | NC-04 |
+
+Các route sẽ bổ sung: `/api/fan` (CB-02), `/api/curtain` (CB-03), `/api/readings` (NC-05), `/api/chat` (NC-08), `/api/settings` (NC-06), `/api/auth/*` và `/api/me` (NC-09).
+
+---
+
+## 8. Công cụ giả lập
+
+### `backend/tools/fake-dht22.js` (CB-01)
 
 - Nhiệt độ bắt đầu 28°C, độ ẩm 65%, dao động ngẫu nhiên nhẹ và bị giới hạn: nhiệt độ **20–38°C**, độ ẩm **30–90%**.
 - Gửi mỗi **5 giây**, đúng chu kỳ DHT22 trong thiết kế.
 - Khi có ESP32 thật thì không cần chạy file này.
 
+### `backend/tools/seed-events.js` (NC-04)
+
+- Chèn 3 sự kiện mẫu vào `events` rồi thoát. Chạy bằng `npm run seed`.
+
 ---
 
-## 8. Danh sách chức năng (theo thuyết minh)
+## 9. Danh sách chức năng (theo thuyết minh)
 
 **Căn bản**
 
@@ -216,10 +283,17 @@ Lưu ý: `.env` đã nằm trong `.gitignore`, **không commit** mật khẩu br
 
 ---
 
-## 9. Quy ước làm việc
+## 10. Quy ước làm việc
 
-- Mỗi người chỉ sửa trong thư mục `features/` của mình. Muốn sửa khung chung (`App.jsx`, `components/`, `server.js`, `ws/`, `mqtt/`) thì báo Việt.
+- Mỗi người chỉ sửa trong thư mục `features/` của mình. Muốn sửa khung chung (`App.jsx`, `components/`, `lib/`, `hooks/`, `server.js`, `ws/`, `mqtt/`) thì báo Việt.
 - Thêm xử lý MQTT mới: viết handler trong `backend/src/features/<mã>/` rồi thêm một dòng định tuyến trong `server.js` (có sẵn `TODO` đánh dấu chỗ).
 - Thêm topic mới: khai báo trong `config.js` và cập nhật bảng topic ở mục 2.
+- **Muốn ghi sự kiện vào lịch sử, gọi `logEvent()` trong `features/NC-04_lich-su-hoat-dong/eventsRepo.js`, không tự `insert` vào `events`.** Ví dụ:
+  ```js
+  import { logEvent } from "../NC-04_lich-su-hoat-dong/eventsRepo.js";
+  await logEvent({ type: "fan", device: "Quạt", event: "Bật quạt", source: "Website" });
+  ```
+  `type` đã dùng: `fan`, `curtain`, `motion`. `source`: `Website`, `Chatbot`, `Radar`.
+- Lấy DB trong code backend bằng `getDb()` từ `backend/src/db/mongo.js`, không tự tạo `MongoClient` mới.
 - Commit message viết tiếng Anh, ví dụ `feat(CB-01): ...`, `fix(NC-10): ...`, `docs: ...`.
-- Không commit `.env` và `node_modules`.
+- Không commit `.env` và `node_modules`. **Có** commit `package.json` và `package-lock.json`.
