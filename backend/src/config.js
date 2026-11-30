@@ -11,6 +11,10 @@ export const config = {
         username: process.env.MQTT_USERNAME,
         password: process.env.MQTT_PASSWORD,
     },
+    mongo: {
+        uri: process.env.MONGODB_URI,
+        dbName: process.env.MONGODB_DB || "smarthome",
+    },
     topics: {
         env: "smarthome/sensor/env",         // CB-01: nhiệt độ, độ ẩm (Việt)
         motion: "smarthome/sensor/motion",   // NC-02: hiện diện (Việt, tuần 2)
