@@ -7,15 +7,20 @@ import { initWs, broadcast } from "./ws/hub.js";
 import { connectMqtt } from "./mqtt/client.js";
 import { handleEnv } from "./features/CB-01_nhiet-do-do-am/envHandler.js";
 import { handleMotion, startAbsenceWatcher } from "./features/NC-02_hien-dien/motionHandler.js";
+import { connectDb } from "./db/mongo.js";
+import eventsRouter from "./features/NC-04_lich-su-hoat-dong/eventsRoutes.js";
 
 const app = express();
 app.use(cors());          // allow the frontend (port 5173) to call the API (port 3000)
 app.use(express.json());
 app.get("/api/health", (req, res) => res.json({ ok: true })); // health check
+app.use("/api", eventsRouter); // NC-04: /api/events, /api/summary/today
 // TODO: REST routes (/api/...) of each feature will be added here
 
 const server = http.createServer(app); // WebSocket shares the same port as Express
 initWs(server);
+
+await connectDb(); // phải nối DB xong rồi mới nhận MQTT, tránh ghi khi DB chưa sẵn sàng
 
 // Routing: each MQTT topic goes to its own handler
 const mqttClient = connectMqtt((topic, raw) => {
