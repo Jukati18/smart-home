@@ -6,6 +6,11 @@ import { config } from "../../config.js";
 let lastSeen = null;       // timestamp (ms) of the last reading with present=true
 let absentHandled = false; // true once the timeout action fired, so it runs only once per absence
 
+// Away mode switch (set from the Settings page). In memory only: resets to ON when the backend restarts.
+let autoOffEnabled = true;
+export const isAutoOff = () => autoOffEnabled;
+export function setAutoOff(enabled) { autoOffEnabled = !!enabled; }
+
 // Called by server.js for every message on the motion topic
 export function handleMotion(raw, broadcast) {
     let data;
@@ -43,6 +48,8 @@ export function startAbsenceWatcher(broadcast, onAbsent) {
         console.log("[NC-02] no presence for the timeout period, running absent actions");
         // Push "absent" to the web even if no new MQTT message arrived
         broadcast({ type: "motion", present: false, distance: null, lastSeen, ts: Date.now() });
+        // Only turn devices off when the user enabled away mode
+        if (!autoOffEnabled) { console.log("[NC-02] auto-off is disabled, skipping"); return; }
         onAbsent();
     }, 5000); // check every 5 seconds
 }

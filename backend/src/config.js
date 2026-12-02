@@ -20,6 +20,7 @@ export const config = {
         motion: "smarthome/sensor/motion",   // NC-02: hiện diện (Việt, tuần 2)
         fan: "smarthome/cmd/fan",            // CB-02 (Tùng)
         curtain: "smarthome/cmd/curtain",    // CB-03 (K' Vớn)
+        allOff: "smarthome/cmd/all-off",     // NC-02: turn off every device when the room is empty (Viet)
     },
 };
 
