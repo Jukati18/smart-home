@@ -22,3 +22,13 @@ export const config = {
         curtain: "smarthome/cmd/curtain",    // CB-03 (K' Vớn)
     },
 };
+
+// Fail fast with a clear message when a required env variable is missing
+// (instead of a cryptic "Missing protocol" error from the mqtt library)
+const required = { MQTT_URL: config.mqtt.url, MONGODB_URI: config.mongo.uri };
+for (const [name, value] of Object.entries(required)) {
+    if (!value) {
+        console.error(`[CONFIG] Missing ${name} in backend/.env (see .env.example)`);
+        process.exit(1);
+    }
+}
