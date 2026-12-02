@@ -1,3 +1,5 @@
+import { addReading } from "../NC-04_lich-su-hoat-dong/readingsAggregator.js"; // NC-04
+
 // CB-01 (Việt): xử lý tin nhắn nhiệt độ/độ ẩm từ topic smarthome/sensor/env
 // Định dạng ESP32 gửi: {"temperature": 28.5, "humidity": 65.2}
 export function handleEnv(raw, broadcast) {
@@ -15,6 +17,7 @@ export function handleEnv(raw, broadcast) {
     };
     broadcast(reading); // đẩy xuống web qua WebSocket
 
-    // TODO NC-04 (Việt, tuần 2): gom trung bình mỗi 1 phút rồi ghi collection readings
+    // NC-04: gom trung bình mỗi phút rồi lưu DB (không chặn luồng realtime)
+    addReading(reading).catch((e) => console.error("[NC-04]", e.message));
     // TODO NC-06 (K' Vớn): gọi hàm kiểm tra ngưỡng ở đây
 }

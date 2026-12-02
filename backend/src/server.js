@@ -7,15 +7,22 @@ import { initWs, broadcast } from "./ws/hub.js";
 import { connectMqtt } from "./mqtt/client.js";
 import { handleEnv } from "./features/CB-01_nhiet-do-do-am/envHandler.js";
 import { handleMotion, startAbsenceWatcher } from "./features/NC-02_hien-dien/motionHandler.js";
+import { connectDb } from "./db/mongo.js";
+import eventsRouter from "./features/NC-04_lich-su-hoat-dong/eventsRoutes.js";
+import presenceRouter from "./features/NC-02_hien-dien/presenceRoutes.js";
 
 const app = express();
 app.use(cors());          // allow the frontend (port 5173) to call the API (port 3000)
 app.use(express.json());
 app.get("/api/health", (req, res) => res.json({ ok: true })); // health check
+app.use("/api", eventsRouter); // NC-04: /api/events, /api/summary/today
+app.use("/api/presence", presenceRouter); // NC-02: away-mode switch
 // TODO: REST routes (/api/...) of each feature will be added here
 
 const server = http.createServer(app); // WebSocket shares the same port as Express
 initWs(server);
+
+await connectDb(); // phải nối DB xong rồi mới nhận MQTT, tránh ghi khi DB chưa sẵn sàng
 
 // Routing: each MQTT topic goes to its own handler
 const mqttClient = connectMqtt((topic, raw) => {
@@ -27,7 +34,8 @@ const mqttClient = connectMqtt((topic, raw) => {
 startAbsenceWatcher(broadcast, () => {
   // TODO: publish "off" to config.topics.fan (needs Tung's payload format)
   // TODO: publish "close" to config.topics.curtain (needs K' Von's payload format)
-  // Example later: mqttClient.publish(config.topics.fan, "off");
+  // One command for every device; the ESP32 firmware must handle this topic (Tung: relay + LED, K' Von: servo)
+  mqttClient.publish(config.topics.allOff, "off");
 });
 
 server.listen(config.port, () => console.log(`Backend chạy tại http://localhost:${config.port}`));

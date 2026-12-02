@@ -7,12 +7,14 @@
         "dev": "node --watch src/server.js",
         "start": "node src/server.js",
         "sim": "node tools/fake-dht22.js",
-        "sim:motion": "node tools/fake-ld2410.js"
+        "sim:motion": "node tools/fake-ld2410.js",
+        "seed": "node tools/seed-events.js"
     },
     "dependencies": {
         "cors": "^2.8.5",
         "dotenv": "^16.4.5",
         "express": "^4.21.1",
+        "mongodb": "^7.9.1",
         "mqtt": "^5.10.1",
         "ws": "^8.18.0"
     }
