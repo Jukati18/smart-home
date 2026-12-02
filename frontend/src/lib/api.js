@@ -6,3 +6,12 @@ export async function apiGet(path) {
     if (!res.ok) throw new Error("API lỗi " + res.status);
     return res.json();
 }
+
+// Send JSON to the backend (PUT/POST). NC-10 (Viet)
+export async function apiSend(path, method, body) {
+    const res = await fetch(BASE + path, {
+        method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+    });
+    if (!res.ok) throw new Error("API lỗi " + res.status);
+    return res.json();
+}
