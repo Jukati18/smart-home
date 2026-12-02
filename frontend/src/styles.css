@@ -1,7 +1,7 @@
 /* Giao diện chung (bám wireframe: nền sáng, viền xám, màu nhấn cam) - NC-10 (Việt) */
 :root { --line:#bbb; --muted:#777; --accent:#e8730c; --bg:#fafafa; --soft:#e3ecf5; }
 * { box-sizing: border-box; }
-body { margin:0; font-family: Georgia, "Times New Roman", serif; background:var(--bg); color:#222; }
+body { margin:0; font-family: "Noto Serif", "Times New Roman", Georgia, serif; background:var(--bg); color:#222; }
 h1 { margin:.2em 0; } .muted { color:var(--muted); } .right { text-align:right; }
 .navbar { display:flex; align-items:center; gap:24px; padding:10px 24px; background:#ececec; border-bottom:1px solid var(--line); }
 .brand { font-size:1.3rem; } .links { display:flex; gap:18px; } .links.right { margin-left:auto; }
@@ -31,3 +31,27 @@ input.small { width:80px; } input[type=checkbox] { width:auto; }
 .msgs { min-height:260px; display:flex; flex-direction:column; gap:10px; } .bubble { padding:10px 14px; border-radius:8px; max-width:70%; background:#eee; }
 .bubble.user { align-self:flex-end; background:var(--soft); } .inputrow { display:flex; gap:10px; margin-top:12px; }
 @media (max-width:700px) { .grid2 { grid-template-columns:1fr; } }
+
+/* ===== Added by NC-10 (Viet) ===== */
+.card { position: relative; }
+.card h3 { font-size: 1.25rem; }
+.cardhead { display:flex; justify-content:space-between; align-items:baseline; }
+/* Dashboard: first 4 cards are "stat" cards -> small muted title, like the wireframe */
+.grid2 > .card:nth-child(-n+4) h3 { font-size:.95rem; font-weight:normal; color:var(--muted); }
+/* History chart: range tabs on the same line as the card title (no edit in K' Von's file) */
+.tabs { position:absolute; top:16px; right:20px; }
+.pager { display:flex; align-items:center; gap:10px; }
+.linkbtn:disabled { opacity:.35; cursor:default; }
+.linkbtn.accent { color:var(--accent); font-weight:bold; }
+/* Login / register page */
+.authwrap { min-height:calc(100vh - 60px); display:grid; place-items:center; padding:24px 16px; }
+.authbox { width:100%; max-width:400px; }
+.authbox h1 { text-align:center; margin:0 0 4px; }
+.authbox > .muted { text-align:center; margin:0 0 20px; }
+.authbox .auth { width:100%; padding:28px; border-radius:14px; box-shadow:0 6px 24px rgba(0,0,0,.08); }
+.authbox .auth h3 { font-size:1.35rem; margin-bottom:16px; }
+.authbox .auth input { height:44px; }
+.authbox .auth input:focus { outline:2px solid var(--accent); border-color:var(--accent); }
+.authbox .btn.primary { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:bold; height:44px; }
+.authbox .btn.primary:hover { filter:brightness(.95); }
+.authbox .switchmode { text-align:center; margin-top:16px; }
