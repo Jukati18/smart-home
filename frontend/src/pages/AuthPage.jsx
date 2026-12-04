@@ -13,7 +13,7 @@ export default function AuthPage() {
         <div className="authbox">
           <h1>{isLogin ? "Chào mừng trở lại" : "Tạo tài khoản mới"}</h1>
           <p className="muted">{isLogin ? "Đăng nhập để quản lý phòng của bạn." : "Chỉ mất vài giây để bắt đầu."}</p>
-          {isLogin ? <LoginForm /> : <RegisterForm />}
+          {isLogin ? <LoginForm /> : <RegisterForm onSuccess={() => setMode("login")} />}
           <p className="muted switchmode">
             {isLogin ? "Chưa có tài khoản? " : "Đã có tài khoản? "}
             <button type="button" className="linkbtn accent" onClick={() => setMode(isLogin ? "register" : "login")}>

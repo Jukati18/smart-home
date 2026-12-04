@@ -12,9 +12,14 @@ export function connectMqtt(onMessage) {
     client.on("connect", () => {
         console.log("[MQTT] đã kết nối broker");
         // Subscribe = "đăng ký nhận" mọi tin được publish lên các topic này
-        client.subscribe([config.topics.env, config.topics.motion]);
+        client.subscribe([
+            config.topics.env,
+            config.topics.motion,
+            config.topics.curtainStatus,
+            config.topics.deviceStatus,
+        ]);
     });
-    client.on("message", (topic, payload) => onMessage(topic, payload.toString()));
+    client.on("message", (topic, payload, packet) => onMessage(topic, payload.toString(), packet));
     client.on("error", (err) => console.error("[MQTT] lỗi:", err.message));
     return client; // sau này Tùng/K' Vớn dùng client.publish(...) để gửi lệnh quạt/rèm
 }

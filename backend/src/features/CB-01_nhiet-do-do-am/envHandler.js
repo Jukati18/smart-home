@@ -1,4 +1,5 @@
 import { addReading } from "../NC-04_lich-su-hoat-dong/readingsAggregator.js"; // NC-04
+import { checkEnvAlert } from "../NC-06_thong-bao/index.js"; // NC-06 (K' Vớn)
 
 // CB-01 (Việt): xử lý tin nhắn nhiệt độ/độ ẩm từ topic smarthome/sensor/env
 // Định dạng ESP32 gửi: {"temperature": 28.5, "humidity": 65.2}
@@ -19,5 +20,6 @@ export function handleEnv(raw, broadcast) {
 
     // NC-04: gom trung bình mỗi phút rồi lưu DB (không chặn luồng realtime)
     addReading(reading).catch((e) => console.error("[NC-04]", e.message));
-    // TODO NC-06 (K' Vớn): gọi hàm kiểm tra ngưỡng ở đây
+    // NC-06 (K' Vớn): kiểm tra ngưỡng nhiệt độ/độ ẩm và cảnh báo Telegram (bất đồng bộ)
+    checkEnvAlert(reading).catch((e) => console.error("[NC-06]", e.message));
 }
