@@ -14,12 +14,12 @@ Arduino IDE bắt buộc thư mục sketch phải **trùng tên** với file `.i
 ```text
 firmware/smarthome/
 ├── smarthome.ino          # setup()/loop(): chỉ gọi xxxSetup() / xxxLoop() của từng module
-├── net.h / net.cpp        # khung chung: Wi-Fi + MQTT, tự nối lại, LWT online/offline
+├── net.h / net.cpp        # khung chung: Wi-Fi (WiFiManager, cấu hình bằng điện thoại) + MQTT, tự nối lại, LWT
 ├── router.h / router.cpp  # khung chung: chuyển tin MQTT tới module; xử lý all-off
 ├── pins.h                 # TẤT CẢ chân GPIO (một bảng duy nhất)
 ├── topics.h               # topic MQTT, chép đúng backend/src/config.js
 ├── ca_cert.h              # chứng chỉ gốc ISRG Root X1 cho TLS (công khai)
-├── secrets.example.h      # mẫu Wi-Fi/MQTT -> chép thành secrets.h
+├── secrets.example.h      # mẫu MQTT + mật khẩu mạng cấu hình -> chép thành secrets.h
 ├── secrets.h              # bản thật, KHÔNG commit (.gitignore)
 ├── cb01_env.*             # Việt:   DHT22 -> smarthome/sensor/env         (khung, chờ điền)
 ├── nc02_presence.*        # Việt:   LD2410C -> smarthome/sensor/motion    (khung, chờ điền)
@@ -46,6 +46,7 @@ Module gửi dữ liệu bằng `netPublish(topic, payload)`.
    | Thư viện (tên tìm kiếm) | Tác giả | Dùng cho |
    |---|---|---|
    | PubSubClient | Nick O'Leary | MQTT (khung chung) |
+   | WiFiManager (bản 2.0.17 trở lên) | tzapu | Cấu hình Wi-Fi bằng điện thoại (khung chung) |
    | ArduinoJson (bản 7.x) | Benoit Blanchon | JSON payload |
    | DHT sensor library (+ Adafruit Unified Sensor, cài kèm khi được hỏi) | Adafruit | CB-01 |
    | ld2410 | ncmreynolds | NC-02 |
@@ -66,11 +67,11 @@ cd firmware/smarthome
 cp secrets.example.h secrets.h        # Windows: copy secrets.example.h secrets.h
 ```
 
-Mở `secrets.h` và điền. Thông tin MQTT lấy từ `backend/.env` (hỏi người giữ tài khoản HiveMQ nếu chưa có):
+Mở `secrets.h` và điền. Thông tin MQTT lấy từ `backend/.env` (hỏi người giữ tài khoản HiveMQ nếu chưa có). **Wi-Fi không điền ở đây**, mà cấu hình bằng điện thoại sau khi nạp (mục "Cấu hình Wi-Fi bằng điện thoại"):
 
 | Trong `secrets.h` | Lấy từ | Ví dụ |
 |---|---|---|
-| `WIFI_SSID`, `WIFI_PASS` | Wi-Fi nơi đặt ESP32 (**chỉ Wi-Fi 2.4 GHz**, ESP32 không bắt được 5 GHz) | `"Phong_301"`, `"12345678"` |
+| `AP_PASS` | Tự đặt: mật khẩu của mạng cấu hình `SmartHome-Setup-XXXX`, **ít nhất 8 ký tự** (thiếu hoặc ngắn hơn thì báo lỗi khi biên dịch) | `"nhom9smarthome"` |
 | `MQTT_HOST` | `MQTT_URL`, bỏ `mqtts://` ở đầu và `:8883` ở cuối | `MQTT_URL=mqtts://abc123.s1.eu.hivemq.cloud:8883` → `"abc123.s1.eu.hivemq.cloud"` |
 | `MQTT_PORT` | Số sau dấu `:` trong `MQTT_URL` | `8883` |
 | `MQTT_USER`, `MQTT_PASS` | `MQTT_USERNAME`, `MQTT_PASSWORD` | – |
@@ -95,14 +96,31 @@ Kiểm tra: `git status` **không** được thấy `secrets.h`. File này đã 
 
 3. Bấm **Upload**, rồi mở **Serial Monitor** ở tốc độ **115200**. Phải thấy:
    - `[MAIN] SmartHome nhóm 9 khởi động`,
-   - `[NET] MQTT đã kết nối`.
+   - lần đầu (chưa có Wi-Fi): `[NET] chưa có Wi-Fi đã lưu -> mở trang cấu hình…`. Làm tiếp mục dưới,
+   - khi đã có Wi-Fi: `[NET] MQTT đã kết nối`.
 
 Upload báo lỗi không vào được chế độ nạp thì giữ nút **BOOT**, bấm **RST**, thả BOOT rồi Upload lại.
+
+## Cấu hình Wi-Fi bằng điện thoại
+
+Wi-Fi không nằm trong code, nên mang board sang nơi khác (ví dụ lên trường demo) thì chỉ cần cấu hình lại bằng điện thoại, không phải nạp lại.
+
+1. Khi ESP32 **chưa lưu Wi-Fi** hoặc **mất Wi-Fi quá 90 giây**, nó tự phát ra một mạng Wi-Fi tên **`SmartHome-Setup-XXXX`** (XXXX là mã riêng của chip, xem trong Serial Monitor).
+2. Dùng điện thoại kết nối vào mạng đó, mật khẩu là `AP_PASS` trong `secrets.h`.
+3. Trang cấu hình thường tự bật lên. Nếu không, mở trình duyệt và vào **`192.168.4.1`**.
+4. Bấm **Configure WiFi**, chọn Wi-Fi, nhập mật khẩu rồi **Save**. ESP32 lưu Wi-Fi vào chip và tự kết nối; Serial in `[NET] đã nối Wi-Fi "..."` rồi `[NET] MQTT đã kết nối`.
+
+Lưu ý:
+- **Chỉ chọn Wi-Fi 2,4 GHz.** ESP32 không bắt được Wi-Fi 5 GHz. Điểm phát từ điện thoại thì bật chế độ 2,4 GHz hoặc "tăng khả năng tương thích".
+- Trang cấu hình mở tối đa **3 phút**, hết thời gian thì ESP32 thử lại Wi-Fi đã lưu rồi mở lại trang nếu vẫn không được.
+- Trong lúc chờ cấu hình, các thiết bị vẫn chạy (quạt, LED ở trạng thái tắt), chỉ là chưa nhận được lệnh từ web.
+- **Đổi sang Wi-Fi khác:** khi board đang chạy, **giữ nút BOOT khoảng 3 giây**. ESP32 xoá Wi-Fi đã lưu, khởi động lại và mở trang cấu hình. (Đừng giữ BOOT lúc cắm điện hoặc bấm RST, vì như vậy chip vào chế độ nạp code.)
 
 ## Chân GPIO (`smarthome/pins.h`)
 
 | Chân | Thiết bị | Người |
 |---|---|---|
+| 0 | Nút BOOT có sẵn trên board: giữ 3 giây để xoá Wi-Fi (không nối gì thêm) | Khung chung |
 | 4 | DHT22 DATA | Việt |
 | 18 (RX) ← TX radar, 17 (TX) → RX radar | LD2410C UART1, 256000 baud | Việt |
 | 5 | Relay quạt | Tùng |
@@ -137,7 +155,7 @@ Nếu dây đã nối khác (ví dụ firmware rèm cũ của K' Vớn dùng ch�
 
 | File | Lý do | Cách tạo lại |
 |---|---|---|
-| `smarthome/secrets.h` | Chứa mật khẩu Wi-Fi và MQTT | Chép từ `secrets.example.h` rồi điền |
+| `smarthome/secrets.h` | Chứa mật khẩu MQTT và mật khẩu mạng cấu hình | Chép từ `secrets.example.h` rồi điền |
 | `smarthome/*.ino.cpp` | File tạm do công cụ biên dịch sinh ra; nếu commit, Arduino IDE sẽ báo trùng `setup()` | Tự sinh, không cần tạo |
 | `build/` | Kết quả biên dịch | Arduino IDE tự tạo khi Upload |
 

@@ -2,8 +2,9 @@
 // secrets.h nằm trong .gitignore: KHÔNG commit mật khẩu Wi-Fi/MQTT.
 #pragma once
 
-#define WIFI_SSID "ten_wifi"
-#define WIFI_PASS "mat_khau_wifi"
+// Wi-Fi KHÔNG điền ở đây: cấu hình bằng điện thoại khi ESP32 phát mạng "SmartHome-Setup-XXXX" (xem firmware/README.md).
+// Mật khẩu của mạng cấu hình đó (>= 8 ký tự), để người lạ không tự vào đổi Wi-Fi
+#define AP_PASS "doimatkhaunay"
 
 // Lấy từ MQTT_URL trong backend/.env, bỏ "mqtts://" và ":8883"
 #define MQTT_HOST "xxxxxxxx.s1.eu.hivemq.cloud"

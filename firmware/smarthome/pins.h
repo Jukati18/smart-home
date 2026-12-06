@@ -4,6 +4,10 @@
 //             33-37 (PSRAM octal trên bản N8R8/N16R8), 48 hoặc 38 (LED RGB trên board DevKitC-1).
 #pragma once
 
+// Khung chung: nút BOOT có sẵn trên board. Giữ 3 giây khi đang chạy = xoá Wi-Fi đã lưu.
+// GPIO 0 là chân strapping, chỉ quan trọng lúc bật nguồn; sau khi chạy dùng làm nút bấm được. Không nối gì thêm.
+#define PIN_CONFIG_BUTTON 0
+
 // CB-01 (Việt): DHT22
 #define PIN_DHT 4
 

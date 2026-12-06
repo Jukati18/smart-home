@@ -218,7 +218,7 @@ Một số file **cố ý không commit**, vì chứa mật khẩu hoặc vì m�
 | `node_modules/`, `package-lock.json`, `dist/` | Mỗi máy tự sinh | 2 |
 | `worker/.venv`, `worker/models/*`, `worker/reports/` | Mỗi máy tự sinh | 3 |
 | `data/` | CSV mượn của nhóm khác, chưa xin phép chia sẻ | 3 |
-| `firmware/smarthome/secrets.h` | Mật khẩu Wi-Fi, MQTT | 4 |
+| `firmware/smarthome/secrets.h` | Mật khẩu MQTT, mật khẩu mạng cấu hình Wi-Fi | 4 |
 | `plan_*.md`, `checklist.md` | Ghi chú cá nhân | không cần |
 
 **1. `backend/.env`**
@@ -270,7 +270,7 @@ cd firmware/smarthome
 cp secrets.example.h secrets.h
 ```
 
-Điền Wi-Fi và MQTT theo hướng dẫn trong [`firmware/README.md`](firmware/README.md#tạo-secretsh).
+Điền MQTT và `AP_PASS` theo hướng dẫn trong [`firmware/README.md`](firmware/README.md#tạo-secretsh). Wi-Fi không điền vào file mà cấu hình bằng điện thoại sau khi nạp (ESP32 phát mạng `SmartHome-Setup-XXXX`).
 
 ### Dựng MongoDB Atlas (làm một lần, cả nhóm dùng chung)
 
@@ -359,7 +359,7 @@ Chi tiết (đánh giá model, các loại bất thường, cách thử): [`work
 
 ### Firmware ESP32-S3
 
-Mở `firmware/smarthome/smarthome.ino` bằng **Arduino IDE 2**, board **ESP32S3 Dev Module**. Chép `secrets.example.h` thành `secrets.h` rồi điền Wi-Fi + MQTT. Cài board, thư viện và chỉnh Tools: xem [`firmware/README.md`](firmware/README.md).
+Mở `firmware/smarthome/smarthome.ino` bằng **Arduino IDE 2**, board **ESP32S3 Dev Module**. Chép `secrets.example.h` thành `secrets.h` rồi điền MQTT; Wi-Fi cấu hình bằng điện thoại sau khi nạp. Cài board, thư viện và chỉnh Tools: xem [`firmware/README.md`](firmware/README.md).
 
 ### Frontend
 
