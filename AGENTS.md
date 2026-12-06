@@ -72,6 +72,13 @@ Trang trong `pages/` chỉ ghép các thẻ từ `features/`. Logic của chức
 
 ## 5. Quy tắc bắt buộc
 
+### Thảo luận trước, hành động sau khi được xác nhận
+
+- Người dùng hỏi, thảo luận hoặc hỏi "có thể… không?" thì **chỉ trả lời và đề xuất**: phân tích, nêu phương án, ước lượng việc phải sửa. **Không** sửa file, chạy lệnh làm thay đổi, commit hay push.
+- Chỉ bắt tay làm khi người dùng **xác nhận rõ ràng**, ví dụ "làm đi", "ok sửa", "thực hiện", "có". Một câu trả lời cho câu hỏi làm rõ (ví dụ "tôi dùng quạt 2 dây") **không phải** là lời xác nhận.
+- Không chắc người dùng đã đồng ý hay chưa thì hỏi lại một câu ngắn trước khi làm.
+- Đọc file, tìm kiếm, phân tích (không thay đổi gì) thì vẫn được làm trong lúc thảo luận.
+
 ### Phạm vi sửa
 
 - Chỉ sửa trong thư mục `features/` của chức năng đang làm.
