@@ -55,9 +55,29 @@ Module gửi dữ liệu bằng `netPublish(topic, payload)`.
 
    Cả nhóm nên dùng **cùng phiên bản**. Khi nạp thành công lần đầu, ghi lại phiên bản từng thư viện vào bảng này.
 
-4. **Bí mật:** chép `smarthome/secrets.example.h` thành `smarthome/secrets.h`, rồi điền:
-   - Wi-Fi,
-   - `MQTT_HOST`, `MQTT_USER`, `MQTT_PASS`, lấy giống `MQTT_URL`, `MQTT_USERNAME`, `MQTT_PASSWORD` trong `backend/.env`.
+4. **Bí mật:** tạo `smarthome/secrets.h`, xem mục dưới.
+
+### Tạo secrets.h
+
+`secrets.h` **không có trên Git**, vì chứa mật khẩu. Mỗi người nạp chip tự tạo:
+
+```bash
+cd firmware/smarthome
+cp secrets.example.h secrets.h        # Windows: copy secrets.example.h secrets.h
+```
+
+Mở `secrets.h` và điền. Thông tin MQTT lấy từ `backend/.env` (hỏi người giữ tài khoản HiveMQ nếu chưa có):
+
+| Trong `secrets.h` | Lấy từ | Ví dụ |
+|---|---|---|
+| `WIFI_SSID`, `WIFI_PASS` | Wi-Fi nơi đặt ESP32 (**chỉ Wi-Fi 2.4 GHz**, ESP32 không bắt được 5 GHz) | `"Phong_301"`, `"12345678"` |
+| `MQTT_HOST` | `MQTT_URL`, bỏ `mqtts://` ở đầu và `:8883` ở cuối | `MQTT_URL=mqtts://abc123.s1.eu.hivemq.cloud:8883` → `"abc123.s1.eu.hivemq.cloud"` |
+| `MQTT_PORT` | Số sau dấu `:` trong `MQTT_URL` | `8883` |
+| `MQTT_USER`, `MQTT_PASS` | `MQTT_USERNAME`, `MQTT_PASSWORD` | – |
+
+Không sửa tên các `#define`. Giữ `MQTT_TLS_INSECURE` ở dạng comment, trừ khi đang thử nhanh mà báo lỗi chứng chỉ.
+
+Kiểm tra: `git status` **không** được thấy `secrets.h`. File này đã có trong `firmware/.gitignore`.
 
 ## Nạp lên chip
 

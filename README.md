@@ -208,6 +208,70 @@ Yêu cầu: **Node.js ≥ 22** (thư viện `@google/genai` 3.x của NC-08 yêu
 
 > Thư viện Node được khai báo trong `package.json` (`package-lock.json` không commit, mỗi máy tự sinh). Chỉ cần `npm install`, **không có** `requirements.txt` cho backend/frontend (file đó chỉ dùng cho worker Python của NC-11).
 
+### Sau khi clone: tạo các file không có trên Git
+
+Một số file **cố ý không commit**, vì chứa mật khẩu hoặc vì mỗi máy tự sinh ra. Clone repo về thì làm lần lượt các bước sau (chỉ cần làm phần mình dùng).
+
+| Không commit | Lý do | Tạo lại ở bước |
+|---|---|---|
+| `backend/.env` | Mật khẩu broker, chuỗi kết nối MongoDB, JWT secret, API key | 1 |
+| `node_modules/`, `package-lock.json`, `dist/` | Mỗi máy tự sinh | 2 |
+| `worker/.venv`, `worker/models/*`, `worker/reports/` | Mỗi máy tự sinh | 3 |
+| `data/` | CSV mượn của nhóm khác, chưa xin phép chia sẻ | 3 |
+| `firmware/smarthome/secrets.h` | Mật khẩu Wi-Fi, MQTT | 4 |
+| `plan_*.md`, `checklist.md` | Ghi chú cá nhân | không cần |
+
+**1. `backend/.env`**
+
+```bash
+cd backend
+cp .env.example .env
+```
+
+Điền các biến **bắt buộc** (thiếu thì backend báo `[CONFIG] Missing ...` rồi dừng):
+- `MQTT_URL`, `MQTT_USERNAME`, `MQTT_PASSWORD`: tài khoản HiveMQ Cloud của nhóm,
+- `MONGODB_URI`: chuỗi `mongodb+srv://...` (xem mục "Dựng MongoDB Atlas"),
+- `JWT_SECRET`: một chuỗi ngẫu nhiên dài, tạo bằng lệnh
+  `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`.
+
+`PORT` để `3000`. **Không** điền 8883, vì đó là cổng MQTT.
+
+Các biến **tuỳ chọn** (để trống thì chỉ chức năng đó tắt):
+- `GEMINI_API_KEY`: chatbot NC-08,
+- `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`: cảnh báo NC-06.
+
+Ý nghĩa từng biến: xem mục 6.
+
+**2. Thư viện Node** (tự sinh `node_modules` và `package-lock.json`)
+
+```bash
+cd backend && npm install
+cd ../frontend && npm install
+```
+
+**3. Worker Python NC-11** (chỉ khi chạy dự báo)
+
+```bash
+cd worker
+python3 -m venv .venv && source .venv/bin/activate     # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+```
+
+Worker tự đọc `MONGODB_URI` trong `backend/.env`, nên không cần tạo `worker/.env`. Để có model, chọn một trong hai cách:
+- **Có CSV:** xin Tùng các file `sensor_logs_rows*.csv`, chép vào thư mục `data/` ở gốc repo, rồi chạy `python train.py`.
+- **Không có CSV:** khi `readings` đã có vài ngày dữ liệu thật thì chạy `python train.py --source mongo`.
+
+Train xong sẽ có `worker/models/forecast.joblib` và `model_meta.json`. Sau đó chạy `python run.py`.
+
+**4. `firmware/smarthome/secrets.h`** (chỉ người nạp ESP32)
+
+```bash
+cd firmware/smarthome
+cp secrets.example.h secrets.h
+```
+
+Điền Wi-Fi và MQTT theo hướng dẫn trong [`firmware/README.md`](firmware/README.md#tạo-secretsh).
+
 ### Dựng MongoDB Atlas (làm một lần, cả nhóm dùng chung)
 
 1. Tạo cluster **M0 (Free)**, region gần Việt Nam (Singapore).
@@ -454,4 +518,4 @@ Backend chạy ở `http://localhost:3000`. Mọi route riêng tư bên dưới 
   `type` đã dùng: `fan`, `curtain`, `motion`. `source`: `Website`, `Chatbot`, `Radar`.
 - Lấy DB trong code backend bằng `getDb()` từ `backend/src/db/mongo.js`, không tự tạo `MongoClient` mới.
 - Commit message viết tiếng Anh, ví dụ `feat(CB-01): ...`, `fix(NC-10): ...`, `docs: ...`.
-- Không commit `.env`, `node_modules` và `package-lock.json` (mỗi máy tự sinh khi `npm install`). **Có** commit `package.json`.
+- Không commit `.env`, `secrets.h`, `node_modules`, `package-lock.json`, `data/`, model của worker (đã có trong `.gitignore`). **Có** commit `package.json`, `requirements.txt`, `.env.example`, `secrets.example.h`. Cách tạo lại: mục 5, "Sau khi clone".
