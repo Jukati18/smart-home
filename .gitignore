@@ -1,3 +1,22 @@
 node_modules
 dist
 .env
+.DS_Store
+
+# package-lock.json: mỗi máy tự sinh khi npm install (quyết định của nhóm, không commit)
+frontend/package-lock.json
+backend/package-lock.json
+
+# Ghi chú/kế hoạch cá nhân, không đưa lên repo
+plan_*.md
+checklist.md
+
+# Dữ liệu CSV mượn của nhóm khác (NC-11), chưa xin phép chia sẻ
+/data
+
+# NC-11 worker Python
+worker/.venv
+worker/models/*.joblib
+worker/models/model_meta.json
+worker/reports
+__pycache__
