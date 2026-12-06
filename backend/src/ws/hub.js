@@ -18,3 +18,6 @@ export function broadcast(msg) {
     const text = JSON.stringify(msg);
     wss?.clients.forEach((c) => { if (c.readyState === 1) c.send(text); }); // 1 = đang mở
 }
+
+// Read the latest message of one type (e.g. "env") without subscribing. Used by NC-08 chatbot (Tung)
+export const getLatest = (type) => latest[type] ?? null;
