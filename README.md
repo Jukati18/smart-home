@@ -34,13 +34,15 @@ Thiết bị Input ──► ESP32-S3 ──MQTT──► Backend (Node/Express)
 Frontend (React) ──REST API──► Backend ──MQTT──► ESP32-S3 ──► Thiết bị Output
                                   │
                                   └──► MongoDB Atlas (readings, events) ──REST API──► Frontend
+                                            ▲   │
+              Worker Python (NC-11) ────────┘   └── đọc readings, ghi forecasts + anomalies mỗi phút
 ```
 
 - **MQTT Broker:** HiveMQ Cloud (TLS, cổng 8883, có tài khoản).
 - **Backend:** Express (REST) + WebSocket + MQTT client chạy chung một server, cổng `3000`.
 - **Frontend:** React + Vite, cổng `5173`.
-- **Cơ sở dữ liệu:** MongoDB Atlas (gói miễn phí M0), gồm `readings` (time-series), `events`, và `users` (NC-09, chưa làm).
-- **Dịch vụ ngoài (kế hoạch):** Telegram Bot API, Google Gemini API.
+- **Cơ sở dữ liệu:** MongoDB Atlas (gói miễn phí M0), gồm `readings` (time-series), `events`, `chats`, `user_profiles`, `room_habits` (NC-08), `forecasts`, `anomalies` (NC-11) và `users` (NC-09, chưa làm).
+- **Dịch vụ ngoài:** Google Gemini API (NC-08, đã tích hợp), Telegram Bot API (NC-06, kế hoạch).
 
 ### Topic MQTT ("hợp đồng" giữa ESP32 và backend)
 
@@ -81,9 +83,14 @@ Backend kiểm tra dữ liệu hợp lệ, tự gắn `ts` (thời gian backend,
 |---|---|---|
 | `readings` | Time-series (`timeField: ts`, `metaField: meta`) | `{ ts: Date, meta: {sensor:"dht22"}, temperature, humidity }`, **trung bình mỗi 1 phút** |
 | `events` | Collection thường (index `ts` giảm dần) | `{ ts: Date, type, device, event, source }` |
+| `chats` | Collection thường (index `userId, updatedAt`) | NC-08: `{ userId, title, messages: [{ role, text, ts, actions?, feedback? }], summary, summarizedCount, createdAt, updatedAt }` |
+| `user_profiles` | Collection thường (`_id` = userId) | NC-08: `{ preferences, memories: [{ id, text, createdAt }] }` – sở thích người dùng tự nói với chatbot |
+| `room_habits` | Một dòng `_id: "room"` | NC-08: thói quen của phòng do `habitAnalyzer.js` tính mỗi 6 giờ |
+| `forecasts` | Index `ts` (unique), TTL 7 ngày | NC-11: `{ ts, base:{temperature,humidity}, points:[{h, ts, predicted, low, high}], model, actual30?, error30?, persistError30? }`, worker ghi mỗi phút |
+| `anomalies` | Index `ts`, `notified` | NC-11: `{ ts, code, severity, value, expected, message, lastSeen, endedAt, notified }` |
 
 - Web vẫn nhận nhiệt độ/độ ẩm **mỗi 5 giây** qua WebSocket (hiển thị tức thì). Backend gom trung bình **mỗi 1 phút** mới ghi DB để tiết kiệm dung lượng (Atlas M0 chỉ có 512 MB).
-- `type` của `events` là mã máy đọc để thống kê: `fan`, `curtain`, `motion`. `device`, `event`, `source` là chữ hiển thị trên web (`source`: `Website`, `Chatbot`, `Radar`).
+- `type` của `events` là mã máy đọc để thống kê: `fan`, `curtain`, `motion`, `anomaly` (NC-11). `device`, `event`, `source` là chữ hiển thị trên web (`source`: `Website`, `Chatbot`, `Radar`, `AI dự báo`).
 - Hai collection được **tự tạo** khi backend khởi động (`backend/src/db/mongo.js`), không cần tạo tay trên Atlas.
 
 ---
@@ -100,10 +107,13 @@ Backend kiểm tra dữ liệu hợp lệ, tự gắn `ts` (thời gian backend,
 | NC-04: kết nối MongoDB Atlas, tự tạo `readings` + `events` | Chạy thật |
 | NC-04: gom trung bình 1 phút ghi `readings` | Chạy thật |
 | NC-04: API `/api/events`, `/api/summary/today` + 3 thẻ lịch sử trên web | Chạy thật (chưa có JWT, chờ NC-09) |
-| Ghi sự kiện quạt/rèm vào `events` | Chờ Tùng (CB-02) và K' Vớn (CB-03) gọi `logEvent()` |
+| CB-02: `GET/POST /api/fan`, publish `smarthome/cmd/fan`, ghi `events`, FanCard đồng bộ qua WebSocket | Backend + web xong; **firmware relay chưa làm** (Tùng) |
+| NC-08: chatbot Gemini (function calling), lưu hội thoại, cá nhân hoá (sở thích, ghi nhớ, thói quen), 👍/👎 | Xong code, đã thử với Gemini giả; **chưa thử với API key thật** (Tùng) |
+| NC-11: worker Python dự báo 5…30 phút + phát hiện bất thường, API `/api/forecast`, `/api/anomalies`, thẻ Dự báo + Bất thường, tool `get_forecast` của chatbot | Xong code, đã thử với dữ liệu phát lại từ CSV. Model train trên 2 ngày dữ liệu (của nhóm khác) **chưa tốt hơn** cách đoán "giữ nguyên" (MAE 0,23 so với 0,21 °C), cần gom dữ liệu phòng của nhóm; đường dự báo trên biểu đồ chờ NC-05 (Tùng) |
+| Ghi sự kiện rèm vào `events` | Chờ K' Vớn (CB-03) gọi `logEvent()` |
 | Ghi sự kiện chuyển động vào `events` | Chưa làm (còn `TODO` trong `motionHandler.js`, Việt) |
-| Các thẻ khác (quạt, rèm, biểu đồ, chatbot, cài đặt, tài khoản) | Mới là giao diện, dữ liệu giả, có `TODO` trong từng file |
-| MQTT publish lệnh quạt/rèm | Chưa có (mới subscribe cảm biến, mới publish `all-off`) |
+| Các thẻ khác (rèm, biểu đồ, thông báo, tài khoản) | Mới là giao diện, dữ liệu giả, có `TODO` trong từng file |
+| MQTT publish lệnh rèm | Chưa có (đã publish `cmd/fan` và `all-off`) |
 | Đăng nhập | Đang dùng token giả `dev-token`, chờ NC-09 |
 
 ---
@@ -119,7 +129,10 @@ smart-home/
 │   ├── tools/
 │   │   ├── fake-dht22.js                # Giả lập ESP32 + DHT22 (CB-01)
 │   │   ├── fake-ld2410.js               # Giả lập ESP32 + radar HLK-LD2410C (NC-02)
-│   │   └── seed-events.js               # Chèn sự kiện giả để thử giao diện (NC-04)
+│   │   ├── seed-events.js               # Chèn sự kiện giả để thử giao diện (NC-04)
+│   │   ├── seed-habits.js               # Chèn/xóa dữ liệu giả để thử học thói quen (NC-08)
+│   │   ├── try-chat.js                  # Hỏi chatbot từ terminal (NC-08)
+│   │   └── feedback-report.js           # Báo cáo 👍/👎 của chatbot (NC-08)
 │   └── src/
 │       ├── config.js                    # Đọc .env, khai báo topic MQTT và cấu hình MongoDB
 │       ├── server.js                    # Điểm vào: Express + WebSocket + MQTT + MongoDB
@@ -135,7 +148,28 @@ smart-home/
 │           │   ├── readingsAggregator.js   # Gom trung bình 1 phút -> readings
 │           │   ├── eventsRepo.js           # logEvent(), getEvents(), getTodaySummary()
 │           │   └── eventsRoutes.js         # GET /api/events, GET /api/summary/today
-│           └── CB-02, CB-03, NC-06, NC-08, NC-09 (đang trống)
+│           ├── CB-02_quat/
+│           │   ├── fanService.js           # setFan(on, source): publish cmd/fan, broadcast, logEvent
+│           │   └── fanRoutes.js            # GET/POST /api/fan
+│           ├── NC-08_chatbot/
+│           │   ├── chatService.js          # Vòng lặp Gemini <-> tool
+│           │   ├── chatTools.js            # Khai báo + chạy tool (đọc DB, set_fan, ghi nhớ)
+│           │   ├── chatContext.js          # Tình trạng phòng, hồ sơ người dùng, gợi ý cho prompt
+│           │   ├── chatRoutes.js, chatsRepo.js, chatSummarizer.js   # /api/chat(s), lưu + tóm tắt hội thoại
+│           │   ├── profileRoutes.js, profileRepo.js, habitAnalyzer.js # /api/profile, cá nhân hoá
+│           │   └── geminiClient.js, userId.js, timeVN.js
+│           ├── NC-11_du-bao/
+│           │   ├── forecastRepo.js         # Đọc forecasts/anomalies do worker ghi
+│           │   ├── forecastWatcher.js      # Mỗi phút: broadcast forecast, anomaly mới -> logEvent + WebSocket
+│           │   └── forecastRoutes.js       # GET /api/forecast(/history), /api/anomalies
+│           └── CB-03, NC-06, NC-09 (đang trống)
+├── worker/                              # NC-11 (Tùng): Python, scikit-learn – xem worker/README.md
+│   ├── requirements.txt, .env.example
+│   ├── config.py, data.py, features.py  # Cấu hình, nạp/làm sạch dữ liệu, đặc trưng (dùng chung train/run)
+│   ├── train.py, report.py              # Train + đánh giá, xuất ảnh cho báo cáo
+│   ├── run.py, anomaly.py               # Chạy mỗi phút: dự báo + bất thường
+│   └── check_features.py                # Kiểm tra không rò rỉ dữ liệu tương lai
+├── data/                                # CSV dữ liệu cảm biến của một nhóm khác, chỉ dùng để train thử NC-11
 └── frontend/
     ├── index.html, vite.config.js, package.json
     └── src/
@@ -149,7 +183,9 @@ smart-home/
         │   └── useApi.js                # Lấy dữ liệu từ REST API, tự làm mới theo chu kỳ
         ├── pages/                       # Dashboard, History, Chatbot, Settings, Account, AuthPage
         └── features/                    # Component theo chức năng, mỗi người một thư mục
-            └── NC-02_hien-dien/         # PresenceCard (Dashboard), AutoOffToggle (Cài đặt)
+            ├── NC-02_hien-dien/         # PresenceCard (Dashboard), AutoOffToggle (Cài đặt)
+            ├── NC-08_chatbot/           # ChatView, ChatSidebar, MemoryPanel, SuggestionChip, chatApi.js, chat.css
+            └── NC-11_du-bao/            # ForecastCard, AnomalyCard (Dashboard), useForecast() cho NC-05, forecastApi.js
 ```
 
 Mỗi trang trong `pages/` chỉ ghép các thẻ từ `features/`, nên code của từng thành viên nằm riêng, không lẫn vào khung chung.
@@ -158,9 +194,9 @@ Mỗi trang trong `pages/` chỉ ghép các thẻ từ `features/`, nên code c�
 
 ## 5. Cài đặt và chạy
 
-Yêu cầu: **Node.js ≥ 20.19** (do thư viện `mongodb` 7.x yêu cầu), một tài khoản MQTT broker (nhóm dùng HiveMQ Cloud) và một cluster MongoDB Atlas (gói M0 miễn phí).
+Yêu cầu: **Node.js ≥ 22** (thư viện `@google/genai` 3.x của NC-08 yêu cầu; `mongodb` 7.x cần ≥ 20.19), một tài khoản MQTT broker (nhóm dùng HiveMQ Cloud) và một cluster MongoDB Atlas (gói M0 miễn phí).
 
-> Thư viện Node được khai báo trong `package.json` và khóa phiên bản trong `package-lock.json`. Chỉ cần `npm install`, **không có** `requirements.txt` cho backend/frontend (file đó chỉ dùng cho worker Python của NC-11).
+> Thư viện Node được khai báo trong `package.json` (`package-lock.json` không commit, mỗi máy tự sinh). Chỉ cần `npm install`, **không có** `requirements.txt` cho backend/frontend (file đó chỉ dùng cho worker Python của NC-11).
 
 ### Dựng MongoDB Atlas (làm một lần, cả nhóm dùng chung)
 
@@ -218,6 +254,33 @@ npm run seed
 
 Thêm 3 sự kiện mẫu (quạt, chuyển động, rèm) vào collection `events`. Dùng khi Tùng/K' Vớn chưa làm xong phần ghi sự kiện.
 
+### Chatbot (NC-08)
+
+1. Lấy API key tại [Google AI Studio](https://aistudio.google.com/apikey), điền `GEMINI_API_KEY` vào `backend/.env`. Chưa có key thì backend vẫn chạy, chatbot báo "chưa được cấu hình".
+2. Thử nhanh không cần web (backend đang chạy):
+
+   ```bash
+   npm run try:chat                         # gửi bộ câu hỏi mẫu
+   npm run try:chat -- "Phòng mấy độ?"      # gửi một câu
+   ```
+
+3. Thử học thói quen: `npm run seed:habits` chèn 15 lần bật quạt giả (21–22h, khoảng 29 °C) rồi tính lại; `npm run seed:habits -- --clean` xóa dữ liệu giả.
+4. Xem đánh giá 👍/👎: `npm run report:feedback`.
+
+### Worker dự báo (NC-11)
+
+Cần Python ≥ 3.10. Worker đọc `MONGODB_URI`/`MONGODB_DB` trong `backend/.env` (hoặc `worker/.env` nếu có).
+
+```bash
+cd worker
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+python train.py            # train từ data/*.csv (thêm --source both để dùng cả readings trong MongoDB)
+python run.py              # chạy song song với backend, mỗi phút dự báo + kiểm tra bất thường
+```
+
+Chi tiết (đánh giá model, các loại bất thường, cách thử): [`worker/README.md`](worker/README.md).
+
 ### Frontend
 
 ```bash
@@ -244,7 +307,11 @@ MQTT_PASSWORD=mat_khau
 MONGODB_URI=mongodb+srv://user:pass@cluster0.xxxxx.mongodb.net/
 MONGODB_DB=smarthome
 ABSENT_TIMEOUT_MIN=10
+GEMINI_API_KEY=
+GEMINI_MODEL=gemini-3.8-flash
 ```
+
+`GEMINI_API_KEY`, `GEMINI_MODEL` (NC-08): key và tên model Gemini. Không bắt buộc: thiếu key thì chỉ chatbot ngừng hoạt động (API trả 503).
 
 `ABSENT_TIMEOUT_MIN` (NC-02): số phút không có người trước khi tự tắt thiết bị, mặc định 10, cho phép số thập phân để thử (ví dụ `0.5` = 30 giây).
 
@@ -270,8 +337,22 @@ Backend chạy ở `http://localhost:3000`. Hiện chưa có JWT, sẽ bổ sung
 | GET | `/api/summary/today` | Trung bình nhiệt/ẩm, số lượt điều khiển (quạt + rèm), số lần chuyển động **từ 0h hôm nay**. Giá trị trung bình là `null` nếu hôm nay chưa có dữ liệu | NC-04 |
 | GET | `/api/presence/auto-off` | Đọc công tắc Chế độ Vắng nhà. Trả `{"enabled":true}` | NC-02 |
 | PUT | `/api/presence/auto-off` | Bật/tắt chức năng tự tắt thiết bị. Body `{"enabled":true\|false}` (bắt buộc kiểu boolean, sai trả 400) | NC-02 |
+| GET | `/api/fan` | Trạng thái quạt `{"on":false}` | CB-02 |
+| POST | `/api/fan` | Bật/tắt quạt. Body `{"on":true\|false}`; broker chưa kết nối trả 503 | CB-02 |
+| POST | `/api/chat` | Hỏi chatbot. Body `{"message", "conversationId"?}` → `{conversationId, title, reply, actions, messageIndex}`. Lỗi: 400, 404, 429 (quá 10 tin/phút), 502 (Gemini lỗi), 503 (chưa có key) | NC-08 |
+| GET | `/api/chats?page=` | Danh sách cuộc trò chuyện (chỉ `_id, title, updatedAt`) | NC-08 |
+| GET / PATCH / DELETE | `/api/chats/:id` | Xem toàn bộ tin / đổi tên `{"title"}` / xóa | NC-08 |
+| POST | `/api/chats/:id/feedback` | Chấm câu trả lời `{"messageIndex", "value": 1\|-1\|0}` | NC-08 |
+| GET | `/api/chats/stats/feedback` | Thống kê 👍/👎 | NC-08 |
+| GET | `/api/profile` | Hồ sơ cá nhân hoá `{preferences, memories, habits, labels}` | NC-08 |
+| PUT | `/api/profile/preferences` | Sửa một sở thích `{"key", "value"}` (`value: null` = xóa) | NC-08 |
+| DELETE | `/api/profile/memories/:id`, `/api/profile/memories` | Xóa một / tất cả ghi nhớ | NC-08 |
+| GET | `/api/profile/suggestion` | Gợi ý theo thói quen `{suggestion: {text, command} \| null}` (không gọi Gemini) | NC-08 |
+| GET | `/api/forecast` | Dự báo mới nhất `{ts, base, points:[{h, ts, predicted, low, high}], model, live24h, stale}`; chưa có thì `points: []`, `stale: true` | NC-11 |
+| GET | `/api/forecast/history?range=1h\|24h\|7d` | Dự báo 30' đã đưa ra so với thực tế `[{ts, predicted30, actual30}]` (24h gom 5 phút, 7d gom 30 phút); sai `range` trả 400 | NC-11 |
+| GET | `/api/anomalies?limit=` | Bất thường mới nhất (`limit` 1–50, mặc định 20) | NC-11 |
 
-Các route sẽ bổ sung: `/api/fan` (CB-02), `/api/curtain` (CB-03), `/api/readings` (NC-05), `/api/chat` (NC-08), `/api/settings` (NC-06), `/api/auth/*` và `/api/me` (NC-09).
+Các route sẽ bổ sung: `/api/curtain` (CB-03), `/api/readings` (NC-05), `/api/settings` (NC-06), `/api/auth/*` và `/api/me` (NC-09).
 
 ---
 
@@ -336,4 +417,4 @@ Các route sẽ bổ sung: `/api/fan` (CB-02), `/api/curtain` (CB-03), `/api/rea
   `type` đã dùng: `fan`, `curtain`, `motion`. `source`: `Website`, `Chatbot`, `Radar`.
 - Lấy DB trong code backend bằng `getDb()` từ `backend/src/db/mongo.js`, không tự tạo `MongoClient` mới.
 - Commit message viết tiếng Anh, ví dụ `feat(CB-01): ...`, `fix(NC-10): ...`, `docs: ...`.
-- Không commit `.env` và `node_modules`. **Có** commit `package.json` và `package-lock.json`.
+- Không commit `.env`, `node_modules` và `package-lock.json` (mỗi máy tự sinh khi `npm install`). **Có** commit `package.json`.
