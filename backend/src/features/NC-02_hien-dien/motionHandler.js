@@ -1,6 +1,7 @@
 // NC-02 (Viet): handle presence messages from topic smarthome/sensor/motion
 // Expected ESP32 payload: {"present": true, "distance": 120}  (distance in cm, optional)
 import { config } from "../../config.js";
+import { checkMotionAlert } from "../NC-06_thong-bao/index.js"; // NC-06 (K' Vớn)
 
 // Module-level state: unlike CB-01, presence needs memory between messages
 let lastSeen = null;       // timestamp (ms) of the last reading with present=true
@@ -33,7 +34,10 @@ export function handleMotion(raw, broadcast) {
         ts: now,
     });
 
-    // TODO NC-06 (K' Von): trigger the motion alert here when "away mode" is on
+    // NC-06 (K' Vớn): gửi cảnh báo Telegram khi phát hiện chuyển động lúc Chế độ Vắng nhà đang bật
+    if (data.present && autoOffEnabled) {
+        checkMotionAlert({ present: data.present, ts: now }).catch((e) => console.error("[NC-06]", e.message));
+    }
     // TODO NC-04 (Viet, week 2): save a motion event to the "events" collection
 }
 

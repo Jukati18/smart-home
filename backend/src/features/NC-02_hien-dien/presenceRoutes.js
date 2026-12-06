@@ -3,9 +3,10 @@
 //   PUT /api/presence/auto-off  body { enabled: true|false }
 import { Router } from "express";
 import { isAutoOff, setAutoOff } from "./motionHandler.js";
+import { requireAuth } from "../NC-09_tai-khoan/index.js"; // NC-09 (K' Vớn)
 
 const router = Router();
-// TODO NC-09 (K' Von): add the JWT check middleware here
+router.use(requireAuth); // NC-09 (K' Vớn): bảo vệ API công tắc Vắng nhà bằng JWT
 
 router.get("/auto-off", (req, res) => res.json({ enabled: isAutoOff() }));
 router.put("/auto-off", (req, res) => {
