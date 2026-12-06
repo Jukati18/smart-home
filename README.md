@@ -114,7 +114,7 @@ Backend kiểm tra dữ liệu hợp lệ, tự gắn `ts` (thời gian backend,
 | NC-06: cài đặt ngưỡng dùng chung + cảnh báo Telegram (vượt ngưỡng, chuyển động, mất kết nối ESP32, chống spam 10 phút) | Chạy thật |
 | NC-09: đăng ký, đăng nhập, đổi mật khẩu, bảo mật JWT cho REST & WebSocket | Chạy thật |
 | Ghi sự kiện chuyển động vào `events` | Chưa làm (còn `TODO` trong `motionHandler.js`, Việt) |
-| CB-02: `GET/POST /api/fan`, publish `smarthome/cmd/fan`, ghi `events`, FanCard đồng bộ qua WebSocket | Backend + web xong; **firmware relay chưa làm** (Tùng) |
+| CB-02: `GET/POST /api/fan`, publish `smarthome/cmd/fan`, ghi `events`, FanCard đồng bộ qua WebSocket | Backend + web + firmware relay (`firmware/src/cb02_fan.cpp`) xong; **chưa thử trên phần cứng thật** (Tùng) |
 | NC-08: chatbot Gemini (function calling), lưu hội thoại, cá nhân hoá (sở thích, ghi nhớ, thói quen), 👍/👎 | Xong code, đã thử với Gemini giả; **chưa thử với API key thật** (Tùng) |
 | NC-11: worker Python dự báo 5…30 phút + phát hiện bất thường, API `/api/forecast`, `/api/anomalies`, thẻ Dự báo + Bất thường, tool `get_forecast` của chatbot | Xong code, đã thử với dữ liệu phát lại từ CSV. Model train trên 2 ngày dữ liệu (của nhóm khác) **chưa tốt hơn** cách đoán "giữ nguyên" (MAE 0,23 so với 0,21 °C), cần gom dữ liệu phòng của nhóm; đường dự báo trên biểu đồ chờ NC-05 (Tùng) |
 
@@ -169,6 +169,10 @@ smart-home/
 │           ├── NC-05_bieu-do/              # Truy vấn & gom nhóm readings cho biểu đồ (1h/24h/7d)
 │           ├── NC-06_thong-bao/            # Cài đặt dùng chung, Telegram Bot API, theo dõi ESP32 online/offline
 │           └── NC-09_tai-khoan/            # Đăng ký, đăng nhập, tài khoản (bcrypt + JWT REST/WS)
+├── firmware/smarthome/                  # Sketch Arduino IDE DUY NHẤT cho ESP32-S3 – xem firmware/README.md
+│   ├── smarthome.ino, net.*, router.*   # khung chung: Wi-Fi, MQTT (TLS + LWT), chia lệnh, all-off
+│   ├── pins.h, topics.h, ca_cert.h, secrets.example.h
+│   └── cb01_env.*, nc02_presence.* (Việt), cb02_fan.*, nc01_voice.* (Tùng), cb03_curtain.* (K' Vớn)
 ├── worker/                              # NC-11 (Tùng): Python, scikit-learn – xem worker/README.md
 │   ├── requirements.txt, .env.example
 │   ├── config.py, data.py, features.py  # Cấu hình, nạp/làm sạch dữ liệu, đặc trưng (dùng chung train/run)
@@ -288,6 +292,10 @@ python run.py              # chạy song song với backend, mỗi phút dự b�
 ```
 
 Chi tiết (đánh giá model, các loại bất thường, cách thử): [`worker/README.md`](worker/README.md).
+
+### Firmware ESP32-S3
+
+Mở `firmware/smarthome/smarthome.ino` bằng **Arduino IDE 2**, board **ESP32S3 Dev Module**. Chép `secrets.example.h` thành `secrets.h` rồi điền Wi-Fi + MQTT. Cài board, thư viện và chỉnh Tools: xem [`firmware/README.md`](firmware/README.md).
 
 ### Frontend
 

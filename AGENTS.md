@@ -25,7 +25,7 @@ backend ──► MongoDB Atlas (readings, events)
 - `backend/`: Node.js ≥ 22 (do `@google/genai` 3.x), ES modules (`"type": "module"`), Express + `ws` + `mqtt` + `mongodb` chạy chung một server, cổng 3000. `server.js` dùng top-level `await`.
 - `frontend/`: React 18 + Vite 5 + react-router-dom 6, cổng 5173. JavaScript thuần (JSX), **không** dùng TypeScript.
 - `worker/` (NC-11): Python ≥ 3.10 (venv `worker/.venv`), pandas + scikit-learn, đọc `readings` và ghi `forecasts`/`anomalies` trên MongoDB. Không tự ghi `events` hay publish MQTT: backend (`features/NC-11_du-bao/forecastWatcher.js`) làm thay.
-- Firmware ESP32-S3 chưa có trong repo.
+- `firmware/smarthome/`: sketch **Arduino IDE** (board ESP32S3 Dev Module) cho **một** ESP32-S3 dùng chung, mọi file nằm phẳng trong thư mục sketch. Khung chung: `smarthome.ino`, `net.*`, `router.*`, `pins.h`, `topics.h`; mỗi người một cặp file module (`cb02_fan.*`...). Xem `firmware/README.md`.
 
 ## 3. Lệnh
 
@@ -175,7 +175,7 @@ Hậu tố file backend:
 - Khai báo thư viện trong `worker/requirements.txt`, có ghi phiên bản.
 - Tách hàm rõ ràng: đọc dữ liệu, tạo đặc trưng, train, dự báo. Script chạy được trực tiếp qua `if __name__ == "__main__":`.
 
-### 6.7. Firmware ESP32 (khi có)
+### 6.7. Firmware ESP32 (`firmware/`)
 
 - Mỗi người một cặp file `.h/.cpp` theo mã chức năng, ví dụ `cb02_fan.cpp`; sketch chính chỉ gọi `setup()`/`loop()` của từng phần.
 - Chân GPIO, tên topic khai báo bằng `#define` hoặc `const` ở đầu file, không ghi số trực tiếp trong code.

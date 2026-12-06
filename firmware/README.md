@@ -1,0 +1,129 @@
+# Firmware ESP32-S3 (chung cả nhóm, Arduino IDE)
+
+Cả nhóm chỉ có **một ESP32-S3**, nên mọi chức năng phần cứng được ghép vào **một sketch duy nhất**: `firmware/smarthome/smarthome.ino`.
+
+- Mỗi người chỉ sửa file module của mình.
+- Phần khung chung gồm `smarthome.ino`, `net.*`, `router.*`, `pins.h`, `topics.h`. Muốn sửa phần này thì phải báo cả nhóm.
+
+Firmware nói chuyện với backend qua MQTT (HiveMQ Cloud, TLS cổng 8883). Topic và payload nằm trong [`smarthome/topics.h`](smarthome/topics.h), phải khớp đúng `backend/src/config.js`.
+
+## Cấu trúc
+
+Arduino IDE bắt buộc thư mục sketch phải **trùng tên** với file `.ino`. Mọi file nằm cùng thư mục và mỗi file hiện thành một tab trong IDE.
+
+```text
+firmware/smarthome/
+├── smarthome.ino          # setup()/loop(): chỉ gọi xxxSetup() / xxxLoop() của từng module
+├── net.h / net.cpp        # khung chung: Wi-Fi + MQTT, tự nối lại, LWT online/offline
+├── router.h / router.cpp  # khung chung: chuyển tin MQTT tới module; xử lý all-off
+├── pins.h                 # TẤT CẢ chân GPIO (một bảng duy nhất)
+├── topics.h               # topic MQTT, chép đúng backend/src/config.js
+├── ca_cert.h              # chứng chỉ gốc ISRG Root X1 cho TLS (công khai)
+├── secrets.example.h      # mẫu Wi-Fi/MQTT -> chép thành secrets.h
+├── secrets.h              # bản thật, KHÔNG commit (.gitignore)
+├── cb01_env.*             # Việt:   DHT22 -> smarthome/sensor/env         (khung, chờ điền)
+├── nc02_presence.*        # Việt:   LD2410C -> smarthome/sensor/motion    (khung, chờ điền)
+├── cb02_fan.*             # Tùng:   relay quạt <- smarthome/cmd/fan       (xong)
+├── cb03_curtain.*         # K' Vớn: stepper rèm <- smarthome/cmd/curtain  (khung, chờ chép firmware rèm)
+└── nc01_voice.*           # Tùng:   INMP441 + WS2812, task FreeRTOS riêng (LED xong, chưa có model)
+```
+
+Mỗi module có các hàm cùng một mẫu:
+- `xxxSetup()` và `xxxLoop()` (không được chặn),
+- `xxxOnMessage(topic, payload)`, trả `true` nếu tin thuộc module đó,
+- `xxxAllOff()` để tắt phần thiết bị của mình.
+
+Module gửi dữ liệu bằng `netPublish(topic, payload)`.
+
+## Cài đặt (làm một lần)
+
+1. **Arduino IDE 2.x.**
+2. **Board ESP32:**
+   - Vào *File → Preferences → Additional boards manager URLs*, thêm `https://espressif.github.io/arduino-esp32/package_esp32_index.json`.
+   - Vào *Boards Manager*, cài **esp32 by Espressif Systems**.
+3. **Thư viện** (*Tools → Manage Libraries…*):
+
+   | Thư viện (tên tìm kiếm) | Tác giả | Dùng cho |
+   |---|---|---|
+   | PubSubClient | Nick O'Leary | MQTT (khung chung) |
+   | ArduinoJson (bản 7.x) | Benoit Blanchon | JSON payload |
+   | DHT sensor library (+ Adafruit Unified Sensor, cài kèm khi được hỏi) | Adafruit | CB-01 |
+   | ld2410 | ncmreynolds | NC-02 |
+   | AccelStepper | Mike McCauley | CB-03 |
+   | Adafruit NeoPixel | Adafruit | NC-01 |
+   | Thư viện Edge Impulse (file `.zip`, *Sketch → Include Library → Add .ZIP Library*) | – | NC-01, khi có model |
+
+   Cả nhóm nên dùng **cùng phiên bản**. Khi nạp thành công lần đầu, ghi lại phiên bản từng thư viện vào bảng này.
+
+4. **Bí mật:** chép `smarthome/secrets.example.h` thành `smarthome/secrets.h`, rồi điền:
+   - Wi-Fi,
+   - `MQTT_HOST`, `MQTT_USER`, `MQTT_PASS`, lấy giống `MQTT_URL`, `MQTT_USERNAME`, `MQTT_PASSWORD` trong `backend/.env`.
+
+## Nạp lên chip
+
+1. *File → Open…* rồi chọn `firmware/smarthome/smarthome.ino`.
+2. Vào *Tools*, chỉnh các mục sau:
+
+   | Mục | Giá trị |
+   |---|---|
+   | Board | **ESP32S3 Dev Module** |
+   | Port | cổng của board (macOS: `/dev/cu.usbmodem…` hoặc `/dev/cu.usbserial…`) |
+   | USB CDC On Boot | **Enabled** nếu cắm vào cổng có chữ "USB"; **Disabled** nếu cắm vào cổng "UART"/"COM" |
+   | Flash Size | đúng với board (bản N16R8 là 16MB) |
+   | PSRAM | **OPI PSRAM** nếu board có chữ R8 (ví dụ N16R8); **Disabled** nếu không có PSRAM |
+   | Partition Scheme | mặc định; khi có model NC-01 lớn thì chọn loại có app lớn hơn (ví dụ "Huge APP") |
+
+3. Bấm **Upload**, rồi mở **Serial Monitor** ở tốc độ **115200**. Phải thấy:
+   - `[MAIN] SmartHome nhóm 9 khởi động`,
+   - `[NET] MQTT đã kết nối`.
+
+Upload báo lỗi không vào được chế độ nạp thì giữ nút **BOOT**, bấm **RST**, thả BOOT rồi Upload lại.
+
+## Chân GPIO (`smarthome/pins.h`)
+
+| Chân | Thiết bị | Người |
+|---|---|---|
+| 4 | DHT22 DATA | Việt |
+| 18 (RX) ← TX radar, 17 (TX) → RX radar | LD2410C UART1, 256000 baud | Việt |
+| 5 | Relay quạt | Tùng |
+| 6, 7, 8, 9 | ULN2003 IN1–IN4 (stepper 28BYJ-48) | K' Vớn |
+| 12 (SCK), 11 (WS), 10 (SD) | INMP441 I2S | Tùng |
+| 15 | Vòng LED WS2812 | Tùng |
+
+Những chân **không dùng**, vì đã dùng cho việc khác trên board:
+- GPIO 0, 3, 45, 46: quyết định chế độ khởi động,
+- GPIO 19, 20: cổng USB,
+- GPIO 26–32: bộ nhớ flash,
+- GPIO 33–37: PSRAM trên bản R8,
+- GPIO 48 hoặc 38: LED RGB có sẵn trên board.
+
+Nếu dây đã nối khác (ví dụ firmware rèm cũ của K' Vớn dùng chân khác) thì **sửa trong `pins.h`** và báo nhóm.
+
+**Nguồn:** stepper, relay và LED dùng nguồn 5V ngoài, **nối chung GND** với ESP32, không lấy từ chân 3V3 của board.
+
+## Giao tiếp MQTT
+
+- **Khi kết nối:**
+  - gửi `online` (retained) lên `smarthome/status/device`,
+  - đặt LWT `offline` (retained), để khi ESP32 mất điện hoặc mất mạng thì broker tự báo cho backend (NC-06 sẽ gửi Telegram).
+- **Lệnh nhận:**
+  - `smarthome/cmd/fan`: `on` hoặc `off`,
+  - `smarthome/cmd/curtain`: JSON, xem `topics.h`,
+  - `smarthome/cmd/all-off`: `off`, tắt quạt và LED, đóng rèm.
+- **Khởi động:** quạt và LED luôn **tắt**. Backend không gửi lại lệnh cũ (tin không retained).
+- **TLS:** kiểm tra chứng chỉ broker bằng ISRG Root X1. Khi thử nhanh có thể bật `MQTT_TLS_INSECURE` trong `secrets.h`, nhưng **không dùng khi demo**.
+
+## Quy tắc
+
+Xem AGENTS.md mục 6.7. Tóm tắt:
+- không `delay()` dài trong `loop()`, hẹn giờ bằng `millis()`,
+- chân GPIO chỉ khai báo trong `pins.h`, topic chỉ khai báo trong `topics.h`,
+- log Serial có tiền tố mã chức năng, ví dụ `[CB-02]`,
+- kiểm tra payload và bỏ qua giá trị lạ,
+- không commit `secrets.h`.
+
+## Thử không cần web
+
+Dùng client MQTT bất kỳ (ví dụ HiveMQ Web Client) gửi tin vào broker:
+- gửi `on` vào `smarthome/cmd/fan` thì relay phải đóng và Serial in `[CB-02] quạt BẬT`,
+- gửi `off` vào `smarthome/cmd/all-off` thì quạt tắt, LED tắt, rèm đóng.

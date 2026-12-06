@@ -1,0 +1,4 @@
+smarthome/secrets.h
+build/
+# file tạm do PlatformIO tạo khi biên dịch .ino, không được commit (Arduino IDE sẽ báo trùng setup())
+smarthome/*.ino.cpp
