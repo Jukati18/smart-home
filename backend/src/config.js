@@ -15,6 +15,11 @@ export const config = {
         uri: process.env.MONGODB_URI,
         dbName: process.env.MONGODB_DB || "smarthome",
     },
+    // NC-08 (Tùng): chatbot. Không bắt buộc: thiếu key thì backend vẫn chạy, chỉ chatbot trả 503
+    gemini: {
+        apiKey: process.env.GEMINI_API_KEY,
+        model: process.env.GEMINI_MODEL || "gemini-3.8-flash",
+    },
     topics: {
         env: "smarthome/sensor/env",         // CB-01: nhiệt độ, độ ẩm (Việt)
         motion: "smarthome/sensor/motion",   // NC-02: hiện diện (Việt, tuần 2)

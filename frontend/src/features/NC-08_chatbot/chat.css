@@ -1,0 +1,35 @@
+/* NC-08 (Tùng): CSS riêng của chatbot, tiền tố nc08- để không đụng class chung trong styles.css */
+.nc08-tabs { display:flex; gap:14px; }
+.nc08-tabs button { background:none; border:0; font:inherit; color:var(--muted); cursor:pointer; padding:0; }
+.nc08-tabs .on { color:#000; font-weight:bold; }
+
+.nc08-msgs { max-height:460px; overflow-y:auto; padding-right:4px; }
+.nc08-msg { display:flex; flex-direction:column; gap:4px; }
+.nc08-msg.user { align-items:flex-end; }
+.nc08-msg.model { align-items:flex-start; }
+.nc08-msg .bubble { white-space:pre-wrap; }
+.nc08-action { font-size:.85rem; color:#2e7d32; padding-left:4px; }
+.nc08-action.fail { color:#c62828; }
+.nc08-rate button { background:none; border:0; cursor:pointer; opacity:.35; font-size:.9rem; padding:0 2px; }
+.nc08-rate button:hover, .nc08-rate button.on { opacity:1; }
+.nc08-error { background:#fdecea; color:#c62828; }
+.nc08-errtext { color:#c62828; }
+
+.nc08-chip { display:flex; align-items:center; gap:10px; padding:8px 12px; margin-bottom:12px; border:1px solid var(--accent); border-radius:8px; background:#fff7ef; }
+.nc08-chip span { flex:1; }
+.nc08-chip .btn { padding:4px 12px; }
+
+.nc08-suggest { display:block; background:none; border:0; padding:4px 0; font:inherit; color:var(--muted); cursor:pointer; text-align:left; }
+.nc08-suggest:hover { color:var(--accent); }
+
+.nc08-chats li { display:flex; align-items:center; gap:6px; padding:4px 6px; border-radius:6px; }
+.nc08-chats li.on { background:var(--soft); }
+.nc08-chats input { padding:4px 6px; }
+.nc08-title { flex:1; text-align:left; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; color:#222 !important; }
+.nc08-tools { display:none; gap:4px; }
+.nc08-chats li:hover .nc08-tools { display:flex; }
+
+.nc08-memory h4 { margin:18px 0 4px; }
+.nc08-memory h4:first-child { margin-top:0; }
+.nc08-memory select { padding:8px 10px; border:1px solid var(--line); border-radius:6px; font:inherit; }
+.nc08-memory input.small { width:110px; }

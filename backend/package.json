@@ -8,9 +8,13 @@
         "start": "node src/server.js",
         "sim": "node tools/fake-dht22.js",
         "sim:motion": "node tools/fake-ld2410.js",
-        "seed": "node tools/seed-events.js"
+        "seed": "node tools/seed-events.js",
+        "seed:habits": "node tools/seed-habits.js",
+        "try:chat": "node tools/try-chat.js",
+        "report:feedback": "node tools/feedback-report.js"
     },
     "dependencies": {
+        "@google/genai": "^3.7.0",
         "cors": "^2.8.5",
         "dotenv": "^16.4.5",
         "express": "^4.21.1",
