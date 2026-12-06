@@ -113,6 +113,21 @@ Nếu dây đã nối khác (ví dụ firmware rèm cũ của K' Vớn dùng ch�
 - **Khởi động:** quạt và LED luôn **tắt**. Backend không gửi lại lệnh cũ (tin không retained).
 - **TLS:** kiểm tra chứng chỉ broker bằng ISRG Root X1. Khi thử nhanh có thể bật `MQTT_TLS_INSECURE` trong `secrets.h`, nhưng **không dùng khi demo**.
 
+## Những file không đưa lên Git
+
+| File | Lý do | Cách tạo lại |
+|---|---|---|
+| `smarthome/secrets.h` | Chứa mật khẩu Wi-Fi và MQTT | Chép từ `secrets.example.h` rồi điền |
+| `smarthome/*.ino.cpp` | File tạm do công cụ biên dịch sinh ra; nếu commit, Arduino IDE sẽ báo trùng `setup()` | Tự sinh, không cần tạo |
+| `build/` | Kết quả biên dịch | Arduino IDE tự tạo khi Upload |
+
+Các mục trên đã có trong `firmware/.gitignore`. **Có** commit `secrets.example.h` và `ca_cert.h` (chứng chỉ gốc là dữ liệu công khai).
+
+Ngoài thư mục firmware, repo cũng không commit:
+- `worker/.venv`, `worker/models/*.joblib`, `worker/models/model_meta.json`, `worker/reports/`: mỗi máy tự tạo bằng `pip install -r requirements.txt` rồi `python train.py`,
+- `data/`: CSV mượn của nhóm khác,
+- `plan_*.md`, `checklist.md`, `package-lock.json`.
+
 ## Quy tắc
 
 Xem AGENTS.md mục 6.7. Tóm tắt:
