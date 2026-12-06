@@ -4,9 +4,10 @@
 //   GET /api/anomalies?limit=20             -> bất thường mới nhất
 import { Router } from "express";
 import { getLatestForecast, getForecastHistory, getAnomalies, HISTORY_RANGES } from "./forecastRepo.js";
+import { requireAuth } from "../NC-09_tai-khoan/index.js"; // NC-09 (K' Vớn)
 
 const router = Router();
-// TODO NC-09 (K' Vớn): thêm middleware kiểm tra JWT cho các route này
+router.use(["/forecast", "/anomalies"], requireAuth); // NC-09: chỉ chặn đường dẫn của NC-11 (router gắn ở /api)
 
 router.get("/forecast", async (req, res) => {
     try { res.json(await getLatestForecast()); }

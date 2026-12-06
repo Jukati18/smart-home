@@ -14,9 +14,10 @@ import { historyForPrompt, maybeSummarize } from "./chatSummarizer.js";
 import {
     createChat, getChat, appendMessages, listChats, renameChat, deleteChat, setFeedback, getFeedbackStats,
 } from "./chatsRepo.js";
+import { requireAuth } from "../NC-09_tai-khoan/index.js"; // NC-09 (K' Vớn)
 
 const router = Router();
-// TODO NC-09 (K' Vớn): thêm middleware kiểm tra JWT
+router.use(["/chat", "/chats"], requireAuth); // NC-09: chỉ chặn đường dẫn của NC-08 (router gắn ở /api)
 
 const MAX_MESSAGE_LENGTH = 500;
 const MAX_TITLE_LENGTH = 60;

@@ -1,21 +1,14 @@
 // NC-08 (Tùng): gọi API chatbot + hồ sơ cá nhân hoá
-// Viết riêng thay vì dùng lib/api.js vì cần đọc câu báo lỗi tiếng Việt backend trả về ({ error })
-const BASE = import.meta.env.VITE_API_URL || "http://localhost:3000";
+// Dùng lib/api.js (tự gắn JWT của NC-09, hết phiên thì về trang đăng nhập); chỉ đổi lỗi mất mạng thành câu dễ hiểu
+import { apiGet, apiSend } from "../../lib/api";
 
 async function request(path, method = "GET", body) {
-  let res;
   try {
-    res = await fetch(BASE + path, {
-      method,
-      headers: body ? { "Content-Type": "application/json" } : undefined,
-      body: body ? JSON.stringify(body) : undefined,
-    });
-  } catch {
-    throw new Error("Không kết nối được máy chủ.");
+    return method === "GET" ? await apiGet(path) : await apiSend(path, method, body);
+  } catch (e) {
+    if (e instanceof TypeError) throw new Error("Không kết nối được máy chủ."); // fetch lỗi mạng
+    throw e; // giữ câu báo lỗi tiếng Việt backend trả về ({ error })
   }
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || "Lỗi " + res.status);
-  return data;
 }
 
 export const sendChat = (message, conversationId) => request("/api/chat", "POST", { message, conversationId });

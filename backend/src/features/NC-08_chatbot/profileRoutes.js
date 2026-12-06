@@ -8,9 +8,10 @@ import { Router } from "express";
 import { getUserId } from "./userId.js";
 import { PREFERENCES, getProfile, setPreference, removeMemory, clearMemories } from "./profileRepo.js";
 import { getRoomSnapshot, getSuggestion } from "./chatContext.js";
+import { requireAuth } from "../NC-09_tai-khoan/index.js"; // NC-09 (K' Vớn)
 
 const router = Router();
-// TODO NC-09 (K' Vớn): thêm middleware kiểm tra JWT
+router.use(requireAuth); // NC-09: hồ sơ theo người dùng trong token
 
 const safe = (fn) => (req, res) => fn(req, res).catch((e) => {
     console.error("[NC-08]", e.message);

@@ -3,9 +3,10 @@
 //   POST /api/fan  body { on: true|false }
 import { Router } from "express";
 import { isFanOn, setFan } from "./fanService.js";
+import { requireAuth } from "../NC-09_tai-khoan/index.js"; // NC-09 (K' Vớn)
 
 const router = Router();
-// TODO NC-09 (K' Vớn): thêm middleware kiểm tra JWT
+router.use(requireAuth); // NC-09: chỉ người đã đăng nhập mới điều khiển quạt
 
 router.get("/", (req, res) => res.json({ on: isFanOn() }));
 
