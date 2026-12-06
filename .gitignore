@@ -20,3 +20,8 @@ worker/models/*.joblib
 worker/models/model_meta.json
 worker/reports
 __pycache__
+
+# Thư mục cục bộ (tài liệu, cấu hình agent riêng)
+/docs
+/.agents
+/.code_iot

@@ -18,7 +18,7 @@ SmartHome cho phép theo dõi nhiệt độ, độ ẩm, hiện diện trong ph�
 | NC-01 | Giọng nói trên chip (INMP441 + WS2812) | Tùng | Chạy trên ESP32-S3, không có trang web |
 | NC-08 | Chatbot (Gemini API) | Tùng | `features/NC-08_chatbot` |
 | NC-11 | Dự báo nhiệt độ, phát hiện bất thường | Tùng | Worker Python + đường dự báo trên biểu đồ |
-| CB-03 | Độ mở rèm (servo SG90) | K' Vớn | `features/CB-03_rem` |
+| CB-03 | Độ mở rèm (Stepper 28BYJ-48 + ULN2003) | K' Vớn | `features/CB-03_rem` |
 | NC-05 | Biểu đồ lịch sử (Chart.js) | K' Vớn | `features/NC-05_bieu-do` |
 | NC-06 | Cài đặt ngưỡng + thông báo Telegram | K' Vớn | `features/NC-06_thong-bao` |
 | NC-09 | Đăng ký, đăng nhập, tài khoản (JWT) | K' Vớn | `features/NC-09_tai-khoan` |
@@ -41,8 +41,8 @@ Frontend (React) ──REST API──► Backend ──MQTT──► ESP32-S3 �
 - **MQTT Broker:** HiveMQ Cloud (TLS, cổng 8883, có tài khoản).
 - **Backend:** Express (REST) + WebSocket + MQTT client chạy chung một server, cổng `3000`.
 - **Frontend:** React + Vite, cổng `5173`.
-- **Cơ sở dữ liệu:** MongoDB Atlas (gói miễn phí M0), gồm `readings` (time-series), `events`, `chats`, `user_profiles`, `room_habits` (NC-08), `forecasts`, `anomalies` (NC-11) và `users` (NC-09, chưa làm).
-- **Dịch vụ ngoài:** Google Gemini API (NC-08, đã tích hợp), Telegram Bot API (NC-06, kế hoạch).
+- **Cơ sở dữ liệu:** MongoDB Atlas (gói miễn phí M0), gồm `readings` (time-series), `events`, `settings` (NC-06), `users` (NC-09), `chats`, `user_profiles`, `room_habits` (NC-08), `forecasts`, `anomalies` (NC-11).
+- **Dịch vụ ngoài:** Telegram Bot API (NC-06), Google Gemini API (NC-08).
 
 ### Topic MQTT ("hợp đồng" giữa ESP32 và backend)
 
@@ -53,8 +53,10 @@ Frontend (React) ──REST API──► Backend ──MQTT──► ESP32-S3 �
 | `smarthome/sensor/env` | ESP32 → Backend | CB-01: nhiệt độ, độ ẩm |
 | `smarthome/sensor/motion` | ESP32 → Backend | NC-02: hiện diện |
 | `smarthome/cmd/fan` | Backend → ESP32 | CB-02 |
-| `smarthome/cmd/curtain` | Backend → ESP32 | CB-03 |
-| `smarthome/cmd/all-off` | Backend → ESP32 | NC-02: tắt **tất cả** thiết bị khi 10 phút không có người. Payload: `off`. Firmware phải xử lý: tắt relay quạt (Tùng), tắt vòng LED (Tùng), đóng rèm (K' Vớn) |
+| `smarthome/cmd/curtain` | Backend → ESP32 | CB-03: lệnh chỉnh độ mở (`percent`), hiệu chuẩn (`jog`, `set_zero`) |
+| `smarthome/status/curtain` | ESP32 → Backend | CB-03: trạng thái rèm (`retain = true`: `{percent, moving, needsCalibration, cmdId}`) |
+| `smarthome/status/device` | ESP32 / Broker → Backend | CB-03, NC-06: LWT trạng thái kết nối ESP32 (`retain = true`: `"online"` / `"offline"`) |
+| `smarthome/cmd/all-off` | Backend → ESP32 | NC-02: tắt **tất cả** thiết bị khi 10 phút không có người. Payload: `off`. Firmware phải xử lý: tắt relay quạt (Tùng), tắt vòng LED (Tùng), đóng rèm về `0%` (K' Vớn) |
 
 Định dạng tin nhắn nhiệt độ/độ ẩm:
 
@@ -101,20 +103,20 @@ Backend kiểm tra dữ liệu hợp lệ, tự gắn `ts` (thời gian backend,
 |---|---|
 | CB-01 (fake-dht22 → MQTT → backend → WebSocket → thẻ nhiệt độ) | Chạy thật |
 | Khung website (routing, layout, 6 trang, `ProtectedRoute`) | Xong |
-| Trang đăng nhập/đăng ký (hiện một form một lúc, đổi bằng link) | Xong phần giao diện; logic JWT chờ NC-09 |
+| Trang đăng nhập/đăng ký (hiện một form một lúc, đổi bằng link) | Chạy thật với JWT + bcrypt (`NC-09`) |
 | NC-02: nhận `motion`, đẩy WebSocket, thẻ "Chuyển động" trên Dashboard | Chạy thật với `fake-ld2410` (chưa thử ESP32 thật) |
-| NC-02: tự tắt thiết bị sau 10 phút không có người + công tắc ở trang Cài đặt | Backend publish `all-off` và công tắc chạy thật; **firmware ESP32 chưa xử lý topic `all-off`** (chờ Tùng, K' Vớn) |
+| NC-02: tự tắt thiết bị sau 10 phút không có người + công tắc ở trang Cài đặt | Backend publish `all-off` và công tắc chạy thật; firmware rèm (`CB-03`) đã xử lý `all-off` (chờ ghép quạt/LED của Tùng) |
 | NC-04: kết nối MongoDB Atlas, tự tạo `readings` + `events` | Chạy thật |
 | NC-04: gom trung bình 1 phút ghi `readings` | Chạy thật |
-| NC-04: API `/api/events`, `/api/summary/today` + 3 thẻ lịch sử trên web | Chạy thật (chưa có JWT, chờ NC-09) |
+| NC-04: API `/api/events`, `/api/summary/today` + 3 thẻ lịch sử trên web | Chạy thật (đã bảo vệ bằng JWT `NC-09`) |
+| CB-03: điều khiển & hiệu chuẩn rèm (`0–100%`, `jog`, `set_zero`, ghi `logEvent`) | Chạy thật với `fake-curtain.js` + sẵn firmware ESP32-S3 (`28BYJ-48 + ULN2003`) |
+| NC-05: biểu đồ lịch sử nhiệt độ/độ ẩm (`1h` / `24h` / `7d` bằng Chart.js) | Chạy thật (đã chừa sẵn hook ghép đường dự báo `NC-11` của Tùng) |
+| NC-06: cài đặt ngưỡng dùng chung + cảnh báo Telegram (vượt ngưỡng, chuyển động, mất kết nối ESP32, chống spam 10 phút) | Chạy thật |
+| NC-09: đăng ký, đăng nhập, đổi mật khẩu, bảo mật JWT cho REST & WebSocket | Chạy thật |
+| Ghi sự kiện chuyển động vào `events` | Chưa làm (còn `TODO` trong `motionHandler.js`, Việt) |
 | CB-02: `GET/POST /api/fan`, publish `smarthome/cmd/fan`, ghi `events`, FanCard đồng bộ qua WebSocket | Backend + web xong; **firmware relay chưa làm** (Tùng) |
 | NC-08: chatbot Gemini (function calling), lưu hội thoại, cá nhân hoá (sở thích, ghi nhớ, thói quen), 👍/👎 | Xong code, đã thử với Gemini giả; **chưa thử với API key thật** (Tùng) |
 | NC-11: worker Python dự báo 5…30 phút + phát hiện bất thường, API `/api/forecast`, `/api/anomalies`, thẻ Dự báo + Bất thường, tool `get_forecast` của chatbot | Xong code, đã thử với dữ liệu phát lại từ CSV. Model train trên 2 ngày dữ liệu (của nhóm khác) **chưa tốt hơn** cách đoán "giữ nguyên" (MAE 0,23 so với 0,21 °C), cần gom dữ liệu phòng của nhóm; đường dự báo trên biểu đồ chờ NC-05 (Tùng) |
-| Ghi sự kiện rèm vào `events` | Chờ K' Vớn (CB-03) gọi `logEvent()` |
-| Ghi sự kiện chuyển động vào `events` | Chưa làm (còn `TODO` trong `motionHandler.js`, Việt) |
-| Các thẻ khác (rèm, biểu đồ, thông báo, tài khoản) | Mới là giao diện, dữ liệu giả, có `TODO` trong từng file |
-| MQTT publish lệnh rèm | Chưa có (đã publish `cmd/fan` và `all-off`) |
-| Đăng nhập | Đang dùng token giả `dev-token`, chờ NC-09 |
 
 ---
 
@@ -129,6 +131,7 @@ smart-home/
 │   ├── tools/
 │   │   ├── fake-dht22.js                # Giả lập ESP32 + DHT22 (CB-01)
 │   │   ├── fake-ld2410.js               # Giả lập ESP32 + radar HLK-LD2410C (NC-02)
+│   │   ├── fake-curtain.js              # Giả lập ESP32 + Stepper 28BYJ-48 rèm cuộn (CB-03)
 │   │   ├── seed-events.js               # Chèn sự kiện giả để thử giao diện (NC-04)
 │   │   ├── seed-habits.js               # Chèn/xóa dữ liệu giả để thử học thói quen (NC-08)
 │   │   ├── try-chat.js                  # Hỏi chatbot từ terminal (NC-08)
@@ -162,7 +165,10 @@ smart-home/
 │           │   ├── forecastRepo.js         # Đọc forecasts/anomalies do worker ghi
 │           │   ├── forecastWatcher.js      # Mỗi phút: broadcast forecast, anomaly mới -> logEvent + WebSocket
 │           │   └── forecastRoutes.js       # GET /api/forecast(/history), /api/anomalies
-│           └── CB-03, NC-06, NC-09 (đang trống)
+│           ├── CB-03_rem/                  # Điều khiển & hiệu chuẩn rèm (Stepper 28BYJ-48)
+│           ├── NC-05_bieu-do/              # Truy vấn & gom nhóm readings cho biểu đồ (1h/24h/7d)
+│           ├── NC-06_thong-bao/            # Cài đặt dùng chung, Telegram Bot API, theo dõi ESP32 online/offline
+│           └── NC-09_tai-khoan/            # Đăng ký, đăng nhập, tài khoản (bcrypt + JWT REST/WS)
 ├── worker/                              # NC-11 (Tùng): Python, scikit-learn – xem worker/README.md
 │   ├── requirements.txt, .env.example
 │   ├── config.py, data.py, features.py  # Cấu hình, nạp/làm sạch dữ liệu, đặc trưng (dùng chung train/run)
@@ -239,6 +245,7 @@ Mở terminal mới (backend vẫn chạy ở terminal cũ):
 cd backend
 npm run sim          # giả lập DHT22 (nhiệt độ, độ ẩm)
 npm run sim:motion   # giả lập radar HLK-LD2410C (hiện diện)
+npm run sim:curtain  # giả lập rèm cuộn Stepper 28BYJ-48 + LWT (CB-03)
 ```
 
 Các script dùng chung `.env` với backend nên **bắt buộc đã điền thông tin broker**. Mỗi 5 giây chúng publish một tin lên `smarthome/sensor/env` hoặc `smarthome/sensor/motion`. Chạy `sim` hơn 2 phút thì collection `readings` sẽ có dòng trung bình đầu tiên.
@@ -260,8 +267,9 @@ Thêm 3 sự kiện mẫu (quạt, chuyển động, rèm) vào collection `even
 2. Thử nhanh không cần web (backend đang chạy):
 
    ```bash
-   npm run try:chat                         # gửi bộ câu hỏi mẫu
-   npm run try:chat -- "Phòng mấy độ?"      # gửi một câu
+   # cần một tài khoản đã đăng ký (NC-09)
+   CHAT_EMAIL=ban@vd.com CHAT_PASSWORD=matkhau npm run try:chat                      # gửi bộ câu hỏi mẫu
+   CHAT_EMAIL=ban@vd.com CHAT_PASSWORD=matkhau npm run try:chat -- "Phòng mấy độ?"   # gửi một câu
    ```
 
 3. Thử học thói quen: `npm run seed:habits` chèn 15 lần bật quạt giả (21–22h, khoảng 29 °C) rồi tính lại; `npm run seed:habits -- --clean` xóa dữ liệu giả.
@@ -289,7 +297,7 @@ npm install
 npm run dev
 ```
 
-Mở `http://localhost:5173`. Ở trang đăng nhập bấm "Đăng nhập" (token giả) để vào Dashboard. Thẻ **Nhiệt độ, độ ẩm** và **Chuyển động** cập nhật mỗi 5 giây. Thẻ **Hoạt động gần đây**, **Nhật ký hoạt động** và **Tổng quan hôm nay** lấy dữ liệu từ MongoDB. Trang **Cài đặt** có thẻ **Chế độ Vắng nhà** để bật/tắt chức năng tự tắt thiết bị.
+Mở `http://localhost:5173`. Đăng ký tài khoản mới và đăng nhập để nhận JWT vào Dashboard. Thẻ **Nhiệt độ, độ ẩm**, **Chuyển động** và **Rèm** cập nhật trực tiếp qua WebSocket. Thẻ **Hoạt động gần đây**, **Nhật ký hoạt động**, **Tổng quan hôm nay** và **Biểu đồ lịch sử** lấy dữ liệu từ MongoDB. Trang **Cài đặt** quản lý ngưỡng cảnh báo Telegram và **Chế độ Vắng nhà**.
 
 > Font chữ **Noto Serif** được tải từ Google Fonts (khai báo trong `frontend/index.html`) vì Georgia không hiển thị đủ dấu tiếng Việt. Khi mất mạng, trình duyệt dùng Times New Roman.
 
@@ -307,6 +315,12 @@ MQTT_PASSWORD=mat_khau
 MONGODB_URI=mongodb+srv://user:pass@cluster0.xxxxx.mongodb.net/
 MONGODB_DB=smarthome
 ABSENT_TIMEOUT_MIN=10
+JWT_SECRET=thay_bang_chuoi_bi_mat_ngau_nhien_dai
+JWT_EXPIRES_IN=7d
+TELEGRAM_BOT_TOKEN=
+TELEGRAM_CHAT_ID=
+ALERT_COOLDOWN_MS=600000
+DEVICE_OFFLINE_TIMEOUT_MS=60000
 GEMINI_API_KEY=
 GEMINI_MODEL=gemini-3.8-flash
 ```
@@ -328,11 +342,22 @@ Lưu ý: `.env` đã nằm trong `.gitignore`, **không commit** mật khẩu br
 
 ## 7. API REST
 
-Backend chạy ở `http://localhost:3000`. Hiện chưa có JWT, sẽ bổ sung khi NC-09 xong.
+Backend chạy ở `http://localhost:3000`. Mọi route riêng tư bên dưới (trừ `/api/health`, `/api/auth/register`, `/api/auth/login`) đều yêu cầu header `Authorization: Bearer <token>`; WebSocket `/ws?token=<token>` kiểm tra JWT khi kết nối.
 
 | Method | Đường dẫn | Mô tả | Chức năng |
 |---|---|---|---|
-| GET | `/api/health` | Kiểm tra server sống, trả `{"ok":true}` | NC-10 |
+| GET | `/api/health` | Kiểm tra server sống, trả `{"ok":true}` (công khai) | NC-10 |
+| POST | `/api/auth/register` | Tạo tài khoản mới `{name, email, password}` (băm bcrypt, email unique) | NC-09 |
+| POST | `/api/auth/login` | Đăng nhập `{email, password}`, trả `{token, user}` | NC-09 |
+| GET | `/api/me` | Xem hồ sơ người dùng hiện tại | NC-09 |
+| PUT | `/api/me` | Cập nhật `name`, `email` | NC-09 |
+| PUT | `/api/me/password` | Đổi mật khẩu `{currentPassword, newPassword}` | NC-09 |
+| GET | `/api/curtain` | Đọc trạng thái rèm hiện tại (`known, percent, moving, needsCalibration, online`) | CB-03 |
+| POST | `/api/curtain` | Đặt độ mở rèm `{percent: 0..100}` (số nguyên) | CB-03 |
+| POST | `/api/curtain/calibrate` | Hiệu chuẩn rèm `{action: "jog", steps}` hoặc `{action: "set_zero"}` | CB-03 |
+| GET | `/api/readings?range=1h\|24h\|7d` | Dữ liệu lịch sử nhiệt độ/độ ẩm đã gom nhóm + mảng `forecast` | NC-05 |
+| GET | `/api/settings` | Đọc cấu hình cảnh báo dùng chung (`tempThreshold, humidityThreshold, motionAlert, telegramChatId`) | NC-06 |
+| PUT | `/api/settings` | Cập nhật cấu hình cảnh báo dùng chung | NC-06 |
 | GET | `/api/events?page=&limit=` | Nhật ký sự kiện, mới nhất trước, có phân trang (`limit` tối đa 50). Trả `{items, total, page, pages}` | NC-04 |
 | GET | `/api/summary/today` | Trung bình nhiệt/ẩm, số lượt điều khiển (quạt + rèm), số lần chuyển động **từ 0h hôm nay**. Giá trị trung bình là `null` nếu hôm nay chưa có dữ liệu | NC-04 |
 | GET | `/api/presence/auto-off` | Đọc công tắc Chế độ Vắng nhà. Trả `{"enabled":true}` | NC-02 |
@@ -352,7 +377,6 @@ Backend chạy ở `http://localhost:3000`. Hiện chưa có JWT, sẽ bổ sung
 | GET | `/api/forecast/history?range=1h\|24h\|7d` | Dự báo 30' đã đưa ra so với thực tế `[{ts, predicted30, actual30}]` (24h gom 5 phút, 7d gom 30 phút); sai `range` trả 400 | NC-11 |
 | GET | `/api/anomalies?limit=` | Bất thường mới nhất (`limit` 1–50, mặc định 20) | NC-11 |
 
-Các route sẽ bổ sung: `/api/curtain` (CB-03), `/api/readings` (NC-05), `/api/settings` (NC-06), `/api/auth/*` và `/api/me` (NC-09).
 
 ---
 
@@ -375,6 +399,11 @@ Các route sẽ bổ sung: `/api/curtain` (CB-03), `/api/readings` (NC-05), `/ap
 
 - Chèn 3 sự kiện mẫu vào `events` rồi thoát. Chạy bằng `npm run seed`.
 
+### `backend/tools/fake-curtain.js` (CB-03)
+
+- Chạy bằng `npm run sim:curtain`. Giả lập 2 chiều ESP32-S3 + Stepper `28BYJ-48 + ULN2003` kèm LWT (`smarthome/status/device`).
+- Subscribe `smarthome/cmd/curtain` và `smarthome/cmd/all-off`; mô phỏng thời gian chạy motor, chống trùng `cmdId`, từ chối `jog`/`set_zero` khi đang quay và publish trạng thái retained lên `smarthome/status/curtain`.
+
 ---
 
 ## 9. Danh sách chức năng (theo thuyết minh)
@@ -385,7 +414,7 @@ Các route sẽ bổ sung: `/api/curtain` (CB-03), `/api/readings` (NC-05), `/ap
 |---|---|
 | CB-01 | DHT22 → ESP32-S3 → MQTT → Backend → WebSocket → Dashboard hiển thị thời gian thực |
 | CB-02 | Nút Bật/Tắt quạt trên web → Backend publish `cmd/fan` → ESP32-S3 điều khiển relay → quạt mini 5V |
-| CB-03 | Thanh trượt độ mở rèm 0–100% → Backend publish `cmd/curtain` → ESP32-S3 phát PWM 50 Hz → servo SG90 |
+| CB-03 | Thanh trượt độ mở rèm 0–100% + cụm hiệu chuẩn (`jog`, `set_zero`) → Backend publish `cmd/curtain` → ESP32-S3 điều khiển Stepper `28BYJ-48 + ULN2003` (AccelStepper non-blocking, lưu NVS chống trôi mốc) |
 
 **Nâng cao**
 

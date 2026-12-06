@@ -3,9 +3,10 @@
 //   GET /api/summary/today           -> thẻ "Tổng quan hôm nay"
 import { Router } from "express";
 import { getEvents, getTodaySummary } from "./eventsRepo.js";
+import { requireAuth } from "../NC-09_tai-khoan/index.js"; // NC-09 (K' Vớn)
 
 const router = Router();
-// TODO NC-09 (K' Vớn): thêm middleware kiểm tra JWT cho các route này
+router.use(requireAuth); // NC-09 (K' Vớn): bảo vệ các API lịch sử bằng JWT
 
 router.get("/events", async (req, res) => {
     try {
