@@ -1,0 +1,8 @@
+/* NC-11 (Tùng): CSS riêng, tiền tố nc11- để không đụng class chung trong styles.css */
+.nc11-small { font-size:.85rem; }
+.nc11-warn { font-size:.85rem; color:#b26a00; }
+.nc11-list { list-style:none; margin:0; padding:0; }
+.nc11-list li { padding:6px 0 6px 10px; border-left:3px solid #f0ad4e; margin-bottom:6px; }
+.nc11-list li.critical { border-left-color:#c62828; }
+.nc11-time { color:var(--muted); font-size:.85rem; margin-right:4px; }
+.nc11-tag { margin-left:6px; font-size:.75rem; color:#c62828; }
