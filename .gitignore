@@ -25,3 +25,7 @@ __pycache__
 /docs
 /.agents
 /.code_iot
+
+# NC-01: giọng nói thật của các thành viên (không đưa lên repo) và venv train
+voice_data/
+firmware/tools/nc01_train/.venv

@@ -1,0 +1,5 @@
+# NC-01 (Tùng): Python 3.11, venv riêng .venv trong thư mục này
+# Bước 2 - thu âm
+pyserial==3.5
+numpy==2.4.6
+# Bước 0/4/5 sẽ thêm: tensorflow, soundfile, librosa (chỉ cho augmentation), scikit-learn, matplotlib
