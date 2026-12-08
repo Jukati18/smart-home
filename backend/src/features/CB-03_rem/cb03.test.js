@@ -101,29 +101,50 @@ test("CB-03 curtain API & status handling: unknown state, calibration guards, cm
     });
     assert.equal(zeroMoving.status, 409);
 
-    // 7. Matching cmdId clears pending and stops moving
+    // 7. Matching cmdId clears pending and stops moving (at 60% = 1200/2000 steps)
     curtainService.handleCurtainStatus(JSON.stringify({
-        percent: 60, moving: false, needsCalibration: false, cmdId: "cmd-1",
+        percent: 60, steps: 1200, maxSteps: 2000, moving: false, needsCalibration: false, cmdId: "cmd-1",
     }));
     assert.equal(curtainService.getStatus().pending, false);
     assert.equal(curtainService.getStatus().percent, 60);
+    assert.equal(curtainService.getStatus().steps, 1200);
+    assert.equal(curtainService.getStatus().maxSteps, 2000);
     assert.equal(broadcasts.at(-1).type, "curtain");
 
-    // 8. Calibrate validates |steps| <= 1000 and allows valid jog & set_zero when stopped
+    // 8. Trim/re-zero MUST be rejected with 409 when curtain is NOT at 0% (prevents turning 60%/100% into 0%)
+    const jogAt60 = await fetch(`${baseUrl}/curtain/calibrate`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ action: "jog", steps: -50 }),
+    });
+    assert.equal(jogAt60.status, 409);
+
+    const zeroAt60 = await fetch(`${baseUrl}/curtain/calibrate`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ action: "set_zero" }),
+    });
+    assert.equal(zeroAt60.status, 409);
+
+    // 9. Once curtain returns to 0%, fine trim validates |steps| <= 200 and allows ±50..±200 & set_zero
+    curtainService.handleCurtainStatus(JSON.stringify({
+        percent: 0, steps: 0, maxSteps: 2000, moving: false, needsCalibration: true, cmdId: "cmd-home",
+    }));
+
     const badJog = await fetch(`${baseUrl}/curtain/calibrate`, {
         method: "POST",
         headers,
-        body: JSON.stringify({ action: "jog", steps: 1500 }),
+        body: JSON.stringify({ action: "jog", steps: 500 }),
     });
     assert.equal(badJog.status, 400);
 
     const okJog = await fetch(`${baseUrl}/curtain/calibrate`, {
         method: "POST",
         headers,
-        body: JSON.stringify({ action: "jog", steps: -200 }),
+        body: JSON.stringify({ action: "jog", steps: -50 }),
     });
     assert.equal(okJog.status, 200);
-    assert.deepEqual(published[1].payload, { cmdId: "cmd-2", action: "jog", steps: -200 });
+    assert.deepEqual(published[1].payload, { cmdId: "cmd-2", action: "jog", steps: -50 });
 
     const okZero = await fetch(`${baseUrl}/curtain/calibrate`, {
         method: "POST",

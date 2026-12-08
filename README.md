@@ -41,7 +41,7 @@ Frontend (React) ──REST API──► Backend ──MQTT──► ESP32-S3 �
 - **MQTT Broker:** HiveMQ Cloud (TLS, cổng 8883, có tài khoản).
 - **Backend:** Express (REST) + WebSocket + MQTT client chạy chung một server, cổng `3000`.
 - **Frontend:** React + Vite, cổng `5173`.
-- **Cơ sở dữ liệu:** MongoDB Atlas (gói miễn phí M0), gồm `readings` (time-series), `events`, `settings` (NC-06), `users` (NC-09), `chats`, `user_profiles`, `room_habits` (NC-08), `forecasts`, `anomalies` (NC-11).
+- **Cơ sở dữ liệu:** MongoDB Atlas (gói miễn phí M0), gồm `readings` (time-series), `events`, `settings` (NC-06), `users`, `invites`, `email_otps` (NC-09), `chats`, `user_profiles`, `room_habits` (NC-08), `forecasts`, `anomalies` (NC-11).
 - **Dịch vụ ngoài:** Telegram Bot API (NC-06), Google Gemini API (NC-08).
 
 ### Topic MQTT ("hợp đồng" giữa ESP32 và backend)
@@ -389,6 +389,12 @@ MONGODB_DB=smarthome
 ABSENT_TIMEOUT_MIN=10
 JWT_SECRET=thay_bang_chuoi_bi_mat_ngau_nhien_dai
 JWT_EXPIRES_IN=7d
+DEVICE_CLAIM_CODE=
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=465
+SMTP_USER=
+SMTP_PASS=
+SMTP_FROM=
 TELEGRAM_BOT_TOKEN=
 TELEGRAM_CHAT_ID=
 ALERT_COOLDOWN_MS=600000
@@ -396,6 +402,10 @@ DEVICE_OFFLINE_TIMEOUT_MS=60000
 GEMINI_API_KEY=
 GEMINI_MODEL=gemini-3.8-flash
 ```
+
+`DEVICE_CLAIM_CODE` (NC-09): mã thiết bị tùy chọn để kích hoạt tài khoản `Chủ nhà` đầu tiên (ví dụ mã PIN hoặc hậu tố MAC của ESP32). Để trống thì tài khoản đầu tiên đăng ký không cần mã; từ tài khoản thứ 2 trở đi bắt buộc dùng mã mời do `Chủ nhà` tạo.
+
+`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` (NC-09): cấu hình Gmail SMTP (dùng App Password 16 ký tự) để gửi mã OTP 6 số xác thực email khi đăng ký. Nếu để trống `SMTP_USER`/`SMTP_PASS`, backend sẽ in trực tiếp mã OTP ra terminal để test.
 
 `GEMINI_API_KEY`, `GEMINI_MODEL` (NC-08): key và tên model Gemini. Không bắt buộc: thiếu key thì chỉ chatbot ngừng hoạt động (API trả 503).
 
@@ -414,13 +424,16 @@ Lưu ý: `.env` đã nằm trong `.gitignore`, **không commit** mật khẩu br
 
 ## 7. API REST
 
-Backend chạy ở `http://localhost:3000`. Mọi route riêng tư bên dưới (trừ `/api/health`, `/api/auth/register`, `/api/auth/login`) đều yêu cầu header `Authorization: Bearer <token>`; WebSocket `/ws?token=<token>` kiểm tra JWT khi kết nối.
+Backend chạy ở `http://localhost:3000`. Mọi route riêng tư bên dưới (trừ `/api/health`, `/api/auth/setup-status`, `/api/auth/request-otp`, `/api/auth/register`, `/api/auth/login`) đều yêu cầu header `Authorization: Bearer <token>`; WebSocket `/ws?token=<token>` kiểm tra JWT khi kết nối.
 
 | Method | Đường dẫn | Mô tả | Chức năng |
 |---|---|---|---|
 | GET | `/api/health` | Kiểm tra server sống, trả `{"ok":true}` (công khai) | NC-10 |
-| POST | `/api/auth/register` | Tạo tài khoản mới `{name, email, password}` (băm bcrypt, email unique) | NC-09 |
+| GET | `/api/auth/setup-status` | Kiểm tra trạng thái thiết lập (`{hasOwner, requireClaimCode, requireEmailOtp}`, công khai) | NC-09 |
+| POST | `/api/auth/request-otp` | Gửi mã OTP 6 số về email đăng ký `{email, claimCode?, inviteCode?}` (hạn 5 phút, chờ 60s mới gửi lại) | NC-09 |
+| POST | `/api/auth/register` | Tạo tài khoản `{name, email, password, otp, claimCode?, inviteCode?}` (tài khoản đầu tiên thành `Chủ nhà`, tài khoản sau cần `inviteCode` và thành `Thành viên`) | NC-09 |
 | POST | `/api/auth/login` | Đăng nhập `{email, password}`, trả `{token, user}` | NC-09 |
+| POST | `/api/invites` | Tạo mã mời 1 lần `{ttlMinutes?}` (chỉ `Chủ nhà`, trả `{code, expiresAt, ttlMinutes}`) | NC-09 |
 | GET | `/api/me` | Xem hồ sơ người dùng hiện tại | NC-09 |
 | PUT | `/api/me` | Cập nhật `name`, `email` | NC-09 |
 | PUT | `/api/me/password` | Đổi mật khẩu `{currentPassword, newPassword}` | NC-09 |

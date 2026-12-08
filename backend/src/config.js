@@ -33,6 +33,16 @@ export const config = {
         secret: process.env.JWT_SECRET,
         expiresIn: process.env.JWT_EXPIRES_IN || "7d",
     },
+    // NC-09 (K' Vớn): mã thiết bị tùy chọn để kích hoạt tài khoản Chủ nhà đầu tiên (để trống = không bắt buộc)
+    deviceClaimCode: (process.env.DEVICE_CLAIM_CODE || "").trim(),
+    // NC-09 (K' Vớn): Gmail SMTP gửi OTP đăng ký (để trống user/pass thì in OTP ra terminal backend)
+    smtp: {
+        host: (process.env.SMTP_HOST || "smtp.gmail.com").trim(),
+        port: Number(process.env.SMTP_PORT) || 465,
+        user: (process.env.SMTP_USER || "").trim(),
+        pass: (process.env.SMTP_PASS || "").trim(),
+        from: (process.env.SMTP_FROM || "").trim(),
+    },
     telegram: {
         botToken: process.env.TELEGRAM_BOT_TOKEN || "",
         chatId: process.env.TELEGRAM_CHAT_ID || "",
