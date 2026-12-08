@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import express from "express";
 import { createAuthHelpers } from "../NC-09_tai-khoan/authMiddleware.js";
 import { createReadingsRepo } from "./readingsRepo.js";
-import { createReadingsRouter } from "./readingsRoutes.js";
+import { createForecastProvider, createReadingsRouter } from "./readingsRoutes.js";
 
 function createMockReadingsDb(sampleDocs) {
     const capturedPipelines = [];
@@ -88,4 +88,30 @@ test("NC-05 readings API: auth, range validation, aggregation bins, Unix ms asce
     const group7d = mock.capturedPipelines[2].find((s) => s.$group);
     assert.equal(group7d.$group._id.$dateTrunc.unit, "hour");
     assert.equal(group7d.$group._id.$dateTrunc.binSize, 1);
+});
+
+test("NC-05 forecast provider: maps fresh NC-11 points for 1h/24h and hides for 7d or stale", async () => {
+    const t1 = new Date("2026-12-08T01:05:00.000Z");
+    const t2 = new Date("2026-12-08T01:30:00.000Z");
+
+    const freshProvider = createForecastProvider(async () => ({
+        stale: false,
+        points: [
+            { h: 5, ts: t1, predicted: 29.3 },
+            { h: 30, ts: t2, predicted: 29.8 },
+        ],
+    }));
+
+    assert.deepEqual(await freshProvider("1h"), [
+        { ts: t1.getTime(), temperature: 29.3 },
+        { ts: t2.getTime(), temperature: 29.8 },
+    ]);
+    assert.equal((await freshProvider("24h")).length, 2);
+    assert.deepEqual(await freshProvider("7d"), []);
+
+    const staleProvider = createForecastProvider(async () => ({
+        stale: true,
+        points: [{ h: 5, ts: t1, predicted: 29.3 }],
+    }));
+    assert.deepEqual(await staleProvider("1h"), []);
 });

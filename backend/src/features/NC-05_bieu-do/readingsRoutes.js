@@ -2,6 +2,21 @@
 import { Router } from "express";
 import { RANGE_CONFIG } from "./readingsRepo.js";
 
+// Chỉ ghép đường dự báo 30 phút tới cho tab 1h và 24h (7d mỗi nấc rộng 1 giờ sẽ nén 30 phút vào 1 điểm)
+export function createForecastProvider(getLatest) {
+    return async function getForecastForChart(range) {
+        if (range === "7d" || typeof getLatest !== "function") return [];
+        const latest = await getLatest();
+        if (!latest || latest.stale || !Array.isArray(latest.points)) return [];
+        return latest.points
+            .map((p) => ({
+                ts: new Date(p.ts).getTime(),
+                temperature: p.predicted,
+            }))
+            .filter((p) => Number.isFinite(p.ts) && typeof p.temperature === "number");
+    };
+}
+
 export function createReadingsRouter({ readingsRepo, requireAuth, getForecast = async () => [] }) {
     if (!readingsRepo || !requireAuth) {
         throw new Error("createReadingsRouter requires readingsRepo and requireAuth");

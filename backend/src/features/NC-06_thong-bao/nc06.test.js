@@ -116,6 +116,27 @@ test("NC-06 settings API & Telegram alerts: singleton, cooldown only after succe
     const offlineCooldown = await alertService.checkOfflineAlert({ reason: "timeout", ts: clock + 1000 });
     assert.equal(offlineCooldown.sent, false);
     assert.equal(offlineCooldown.reason, "cooldown");
+
+    // Anomaly alert only fires for severity === "critical" and respects its own cooldown
+    const warnAnomaly = await alertService.checkAnomalyAlert({ severity: "warning", message: "Nhẹ", ts: clock });
+    assert.equal(warnAnomaly.sent, false);
+    assert.equal(warnAnomaly.reason, "not_critical");
+
+    const critAnomaly = await alertService.checkAnomalyAlert({
+        severity: "critical",
+        message: "Nhiệt độ tăng đột biến +4°C",
+        ts: clock,
+    });
+    assert.equal(critAnomaly.sent, true);
+    assert.match(sentCalls[sentCalls.length - 1].body.text, /bất thường nghiêm trọng/);
+
+    const critCooldown = await alertService.checkAnomalyAlert({
+        severity: "critical",
+        message: "Lặp lại",
+        ts: clock + 1000,
+    });
+    assert.equal(critCooldown.sent, false);
+    assert.equal(critCooldown.reason, "cooldown");
 });
 
 test("NC-06 deviceHealth tracker: LWT, valid MQTT activity, retained guard, and timeout transitions", () => {
