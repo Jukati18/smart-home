@@ -37,3 +37,12 @@ export function markFanOffByAllOff() {
     logEvent({ type: "fan", device: "Quạt", event: "Tắt quạt (vắng người)", source: "Radar" })
         .catch((e) => console.error("[CB-02] ghi nhật ký lỗi:", e.message));
 }
+
+// ESP32 mất kết nối/khởi động lại: khi boot lại relay luôn tắt, đồng bộ nút quạt trên web về Tắt
+export function markFanOffByOffline() {
+    if (!fanOn) return;
+    fanOn = false;
+    broadcast({ type: "fan", on: false, ts: Date.now() });
+    logEvent({ type: "fan", device: "Quạt", event: "Tắt quạt (thiết bị mất kết nối)", source: "Hệ thống" })
+        .catch((e) => console.error("[CB-02] ghi nhật ký lỗi:", e.message));
+}
