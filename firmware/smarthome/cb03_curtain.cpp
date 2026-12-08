@@ -1,6 +1,6 @@
 // CB-03 (K' Vớn): điều khiển rèm cuộn (Stepper 28BYJ-48 + ULN2003) qua smarthome/cmd/curtain.
-// Mô hình tọa độ: gốc cố định ORIGIN_STEPS = 0 (0% đóng kín), vị trí hiện tại currentSteps trong [0..2000] bước (100%).
-// Lưu NVS mỗi 10% hành trình (200 bước) và khi dừng hẳn; chỉ cho phép nhích khít mép (jog <= 200 bước) khi đang ở 0%.
+// Mô hình tọa độ: gốc cố định ORIGIN_STEPS = 0 (0% đóng kín), vị trí hiện tại currentSteps trong [0..3500] bước (100%).
+// Lưu NVS mỗi 10% hành trình (350 bước) và khi dừng hẳn; chỉ cho phép nhích khít mép (jog <= 200 bước) khi đang ở 0%.
 #include "cb03_curtain.h"
 
 #include <AccelStepper.h>
@@ -11,11 +11,11 @@
 #include "pins.h"
 #include "topics.h"
 
-// Tham số cơ khí đo thực tế: trụ d=1cm, ~1000 bước/vòng, 2 vòng = 2000 bước = 100% (~7cm rèm)
+// Tham số cơ khí đo thực tế sau khi lắp rèm: 3500 bước = 100% (mở hết)
 static constexpr bool CURTAIN_DIR_INVERT = false;     // Đổi thành true nếu chiều cuộn bị ngược
 static constexpr long ORIGIN_STEPS = 0L;              // Gốc cố định ban đầu (0% - đóng kín)
-static constexpr long CURTAIN_MAX_STEPS = 2L * 1000L; // 2000 bước (100% - mở hết)
-static constexpr long CHECKPOINT_STEPS = 200L;        // Lưu NVS mỗi 10% hành trình (~7mm) khi đang quay
+static constexpr long CURTAIN_MAX_STEPS = 3500L;      // 3500 bước (100% - mở hết)
+static constexpr long CHECKPOINT_STEPS = 350L;        // Lưu NVS mỗi 10% hành trình khi đang quay
 static constexpr long CURTAIN_MAX_TRIM_STEPS = 200L;  // Nhích khít mép tại 0% tối đa ±200 bước/lệnh
 static constexpr float CURTAIN_MAX_SPEED_SPS = 300.0f;
 static constexpr float CURTAIN_ACCEL_SPS2 = 200.0f;
@@ -143,7 +143,7 @@ static void loadStateFromNvs() {
         return;
     }
 
-    // Kẹp sạch dữ liệu NVS trong [0..2000] phòng dữ liệu cũ vượt biên
+    // Kẹp sạch dữ liệu NVS trong [0..3500] phòng dữ liệu cũ vượt biên
     long clampedSteps = constrain(rawSaved, ORIGIN_STEPS, CURTAIN_MAX_STEPS);
     setCurrentSteps(clampedSteps);
     lastSavedSteps = rawSaved;

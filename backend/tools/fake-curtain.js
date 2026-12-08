@@ -3,7 +3,7 @@
 import mqtt from "mqtt";
 import { config } from "../src/config.js";
 
-const MAX_STEPS = 2 * 1000; // 2 vòng (~7cm rèm trên trụ d=1cm, 1000 bước/vòng)
+const MAX_STEPS = 3500; // 3500 bước = 100% (đồng bộ với cb03_curtain.cpp)
 const MAX_TRIM_STEPS = 200; // Chỉ nhích khít mép tại 0% tối đa ±200 bước/lệnh
 const STATUS_TOPIC = config.topics.curtainStatus || "smarthome/status/curtain";
 const DEVICE_STATUS_TOPIC = config.topics.deviceStatus || "smarthome/status/device";
