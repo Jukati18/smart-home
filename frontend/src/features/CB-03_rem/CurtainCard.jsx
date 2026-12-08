@@ -1,4 +1,4 @@
-// CB-03 (K' Vớn): thanh trượt độ mở rèm cuộn 0-100% + cụm hiệu chuẩn gọn (bước tinh/thô + Đặt mốc 0%)
+// CB-03 (K' Vớn): thanh trượt độ mở rèm cuộn 0-100% (0..2000 bước) + chỉnh khít mép an toàn chỉ khi đang ở 0%
 import { useEffect, useRef, useState } from "react";
 import Card from "../../components/Card";
 import useSocket from "../../hooks/useSocket";
@@ -7,6 +7,8 @@ import { apiGet, apiSend } from "../../lib/api";
 const INITIAL_STATUS = {
   known: false,
   percent: null,
+  steps: null,
+  maxSteps: null,
   moving: false,
   needsCalibration: null,
   online: false,
@@ -19,8 +21,8 @@ export default function CurtainCard() {
   const [status, setStatus] = useState(INITIAL_STATUS);
   const [draft, setDraft] = useState(0);
   const [dragging, setDragging] = useState(false);
-  const [showCalibrate, setShowCalibrate] = useState(false);
-  const [busyCalibrate, setBusyCalibrate] = useState(false);
+  const [showTrim, setShowTrim] = useState(false);
+  const [busyTrim, setBusyTrim] = useState(false);
   const [error, setError] = useState("");
   const keyTimerRef = useRef(null);
 
@@ -31,7 +33,6 @@ export default function CurtainCard() {
         if (!alive || !d) return;
         setStatus((prev) => ({ ...prev, ...d }));
         if (typeof d.percent === "number") setDraft(d.percent);
-        if (d.needsCalibration) setShowCalibrate(true);
       })
       .catch((err) => alive && setError(err.message));
     return () => {
@@ -44,7 +45,6 @@ export default function CurtainCard() {
     if (!live) return;
     setStatus((prev) => ({ ...prev, ...live }));
     if (!dragging && typeof live.percent === "number") setDraft(live.percent);
-    if (live.needsCalibration) setShowCalibrate(true);
   }, [live, dragging]);
 
   const sendPercent = async (percent) => {
@@ -69,29 +69,35 @@ export default function CurtainCard() {
     keyTimerRef.current = setTimeout(() => sendPercent(nextVal), 250);
   };
 
-  const sendCalibrate = async (payload) => {
+  const sendTrim = async (payload) => {
     setError("");
-    setBusyCalibrate(true);
+    setBusyTrim(true);
     try {
       const res = await apiSend("/api/curtain/calibrate", "POST", payload);
       if (res?.status) setStatus((prev) => ({ ...prev, ...res.status }));
     } catch (err) {
-      setError(err.message || "Hiệu chuẩn thất bại.");
+      setError(err.message || "Chỉnh khít mép rèm thất bại.");
     } finally {
-      setBusyCalibrate(false);
+      setBusyTrim(false);
     }
   };
 
-  const sliderDisabled = busyCalibrate || (status.known && !status.online);
-  const calibrateDisabled = busyCalibrate || !status.known || !status.online || status.moving;
+  const atZero = status.known && status.percent === 0;
+  const sliderDisabled = busyTrim || (status.known && !status.online);
+  const trimDisabled = busyTrim || !status.known || !status.online || status.moving || !atZero;
 
   let note = "";
   if (status.known && !status.online) note = "Thiết bị mất kết nối";
   else if (status.timedOut) note = "Hết thời gian chờ thiết bị phản hồi";
   else if (status.moving) note = "Đang di chuyển...";
   else if (status.pending) note = "Đang chờ thiết bị...";
-  else if (status.needsCalibration) note = "Cần hiệu chuẩn mốc 0%";
+  else if (status.needsCalibration) note = "Vừa mất điện khi đang quay – kéo về 0% để kiểm tra khít mép";
   else if (!status.known) note = "Chưa nhận trạng thái từ thiết bị";
+
+  const stepInfo =
+    !dragging && typeof status.steps === "number" && typeof status.maxSteps === "number"
+      ? ` (${status.steps}/${status.maxSteps} bước)`
+      : "";
 
   return (
     <Card title="Rèm">
@@ -109,22 +115,34 @@ export default function CurtainCard() {
         className="slider"
       />
       <div className="field" style={{ padding: "4px 0" }}>
-        <span>Độ mở {status.known || dragging ? `${draft}%` : "__%"}</span>
-        <button type="button" className="linkbtn" onClick={() => setShowCalibrate((v) => !v)}>
-          {showCalibrate ? "Ẩn hiệu chuẩn" : "Hiệu chuẩn"}
+        <span>
+          Độ mở {status.known || dragging ? `${draft}%` : "__%"}
+          {stepInfo && <span className="muted">{stepInfo}</span>}
+        </span>
+        <button type="button" className="linkbtn" onClick={() => setShowTrim((v) => !v)}>
+          {showTrim ? "Ẩn chỉnh mép" : "Chỉnh mép 0%"}
         </button>
       </div>
       {note && <p className="muted" style={{ margin: "4px 0 0" }}>{note}</p>}
       {error && <p style={{ color: "#c0392b", margin: "4px 0 0" }}>{error}</p>}
 
-      {showCalibrate && (
+      {showTrim && (
         <div style={{ marginTop: 10, paddingTop: 8, borderTop: "1px solid #ddd" }}>
+          <p className="muted" style={{ margin: "0 0 8px", fontSize: "0.9em" }}>
+            {atZero
+              ? "Nhích nhẹ để mép rèm vừa đóng kín (vị trí sau khi nhích tự giữ làm mốc 0%):"
+              : "Kéo thanh trượt về 0% trước để mở khóa chỉnh khít mép rèm."}
+          </p>
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-            <button type="button" className="btn" disabled={calibrateDisabled} onClick={() => sendCalibrate({ action: "jog", steps: -500 })}>-500</button>
-            <button type="button" className="btn" disabled={calibrateDisabled} onClick={() => sendCalibrate({ action: "jog", steps: -100 })}>-100</button>
-            <button type="button" className="btn" disabled={calibrateDisabled} onClick={() => sendCalibrate({ action: "jog", steps: 100 })}>+100</button>
-            <button type="button" className="btn" disabled={calibrateDisabled} onClick={() => sendCalibrate({ action: "jog", steps: 500 })}>+500</button>
-            <button type="button" className="btn primary" disabled={calibrateDisabled} onClick={() => sendCalibrate({ action: "set_zero" })}>Đặt mốc 0%</button>
+            <button type="button" className="btn" disabled={trimDisabled} onClick={() => sendTrim({ action: "jog", steps: -200 })}>Hạ -200</button>
+            <button type="button" className="btn" disabled={trimDisabled} onClick={() => sendTrim({ action: "jog", steps: -50 })}>Hạ -50</button>
+            <button type="button" className="btn" disabled={trimDisabled} onClick={() => sendTrim({ action: "jog", steps: 50 })}>Thu +50</button>
+            <button type="button" className="btn" disabled={trimDisabled} onClick={() => sendTrim({ action: "jog", steps: 200 })}>Thu +200</button>
+            {status.needsCalibration && atZero && (
+              <button type="button" className="btn primary" disabled={trimDisabled} onClick={() => sendTrim({ action: "set_zero" })}>
+                Đã khít 0%
+              </button>
+            )}
           </div>
         </div>
       )}

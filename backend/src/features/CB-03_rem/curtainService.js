@@ -1,7 +1,7 @@
 // CB-03 (K' Vớn): dịch vụ điều khiển & hiệu chuẩn rèm cuộn (Stepper 28BYJ-48 + ULN2003) qua MQTT
 import crypto from "node:crypto";
 
-export const MAX_JOG_STEPS = 1000;
+export const MAX_JOG_STEPS = 200; // Chỉ nhích khít mép tại 0% tối đa ±200 bước/lệnh (~7mm)
 
 function httpError(status, message) {
     const err = new Error(message);
@@ -22,6 +22,8 @@ export function createCurtainService({
     const state = {
         known: false,
         percent: null,
+        steps: null,
+        maxSteps: null,
         moving: false,
         needsCalibration: null,
         online: false,
@@ -98,17 +100,20 @@ export function createCurtainService({
         if (state.moving) {
             throw httpError(409, "Rèm đang di chuyển, vui lòng chờ dừng hẳn");
         }
+        if (state.percent !== 0) {
+            throw httpError(409, "Chỉ được chỉnh khít mép rèm khi đã kéo rèm về 0%");
+        }
 
         const action = body?.action;
         if (action === "jog") {
             const steps = body?.steps;
             if (!Number.isInteger(steps) || steps === 0 || Math.abs(steps) > MAX_JOG_STEPS) {
-                throw httpError(400, `Số bước jog phải là số nguyên khác 0 và trong khoảng ±${MAX_JOG_STEPS}`);
+                throw httpError(400, `Số bước chỉnh mép phải là số nguyên khác 0 và trong khoảng ±${MAX_JOG_STEPS}`);
             }
             const cmdId = idFn();
             publishCommand({ cmdId, action: "jog", steps });
             startPending(cmdId);
-            safeLogEvent(`Gửi lệnh hiệu chuẩn rèm (jog ${steps} bước)`, source);
+            safeLogEvent(`Gửi lệnh chỉnh khít mép 0% (${steps > 0 ? "+" : ""}${steps} bước)`, source);
             return { cmdId, action, steps, status: getStatus() };
         }
 
@@ -116,7 +121,7 @@ export function createCurtainService({
             const cmdId = idFn();
             publishCommand({ cmdId, action: "set_zero" });
             startPending(cmdId);
-            safeLogEvent("Gửi lệnh đặt lại mốc 0% rèm", source);
+            safeLogEvent("Xác nhận mốc 0% rèm", source);
             return { cmdId, action, status: getStatus() };
         }
 
@@ -136,6 +141,12 @@ export function createCurtainService({
 
         state.known = true;
         state.percent = Math.min(100, Math.max(0, Math.round(data.percent)));
+        if (typeof data.steps === "number" && Number.isFinite(data.steps)) {
+            state.steps = Math.round(data.steps);
+        }
+        if (typeof data.maxSteps === "number" && Number.isFinite(data.maxSteps)) {
+            state.maxSteps = Math.round(data.maxSteps);
+        }
         state.moving = Boolean(data.moving);
         if (typeof data.needsCalibration === "boolean") {
             state.needsCalibration = data.needsCalibration;

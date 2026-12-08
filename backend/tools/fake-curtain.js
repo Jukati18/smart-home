@@ -3,7 +3,8 @@
 import mqtt from "mqtt";
 import { config } from "../src/config.js";
 
-const MAX_STEPS = 5 * 2048; // 5 vòng full-step (hiệu chuẩn lại khi lắp rèm thật)
+const MAX_STEPS = 2 * 1000; // 2 vòng (~7cm rèm trên trụ d=1cm, 1000 bước/vòng)
+const MAX_TRIM_STEPS = 200; // Chỉ nhích khít mép tại 0% tối đa ±200 bước/lệnh
 const STATUS_TOPIC = config.topics.curtainStatus || "smarthome/status/curtain";
 const DEVICE_STATUS_TOPIC = config.topics.deviceStatus || "smarthome/status/device";
 
@@ -32,6 +33,8 @@ function currentPercent() {
 function publishStatus(cmdId = lastCmdId) {
     const payload = JSON.stringify({
         percent: currentPercent(),
+        steps: currentSteps,
+        maxSteps: MAX_STEPS,
         moving,
         needsCalibration,
         cmdId,
@@ -95,13 +98,35 @@ client.on("message", (topic, buf) => {
     if (cmd.cmdId) lastCmdId = cmd.cmdId;
 
     if (cmd.action === "jog") {
-        if (moving) { console.log("[SIM-CURTAIN] từ chối jog khi đang chạy"); return; }
-        simulateMoveTo(currentSteps + cmd.steps, cmd.cmdId);
+        if (moving || currentSteps !== 0) {
+            console.log("[SIM-CURTAIN] từ chối chỉnh mép (chỉ cho phép khi dừng yên tại 0%)");
+            publishStatus(cmd.cmdId);
+            return;
+        }
+        if (!Number.isInteger(cmd.steps) || cmd.steps === 0 || Math.abs(cmd.steps) > MAX_TRIM_STEPS) {
+            publishStatus(cmd.cmdId);
+            return;
+        }
+        if (moveTimer) clearTimeout(moveTimer);
+        moving = true;
+        publishStatus(cmd.cmdId);
+        console.log(`[SIM-CURTAIN] nhích khít mép 0%: ${cmd.steps} bước -> tự đặt lại gốc 0%`);
+        moveTimer = setTimeout(() => {
+            currentSteps = 0;
+            moving = false;
+            needsCalibration = false;
+            moveTimer = null;
+            publishStatus(cmd.cmdId);
+        }, 500);
         return;
     }
 
     if (cmd.action === "set_zero") {
-        if (moving) { console.log("[SIM-CURTAIN] từ chối set_zero khi đang chạy"); return; }
+        if (moving || currentSteps !== 0) {
+            console.log("[SIM-CURTAIN] từ chối set_zero khi không ở 0% hoặc đang chạy");
+            publishStatus(cmd.cmdId);
+            return;
+        }
         currentSteps = 0;
         needsCalibration = false;
         publishStatus(cmd.cmdId);
