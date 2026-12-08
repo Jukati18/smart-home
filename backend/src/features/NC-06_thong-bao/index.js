@@ -16,7 +16,7 @@ export const telegramService = createTelegramService({
     getCooldownMs: () => config.alert?.cooldownMs ?? DEFAULT_COOLDOWN_MS,
 });
 export const alertService = createAlertService({ settingsRepo, telegramService });
-export const { checkEnvAlert, checkForecastAlert, checkMotionAlert, checkOfflineAlert } = alertService;
+export const { checkEnvAlert, checkForecastAlert, checkMotionAlert, checkOfflineAlert, checkAnomalyAlert } = alertService;
 export { createDeviceHealthTracker };
 
 export default settingsRouter;

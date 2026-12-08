@@ -4,6 +4,7 @@
 //   - GỢI Ý HIỆN TẠI: luật đơn giản, cũng dùng cho thẻ gợi ý trên web (không tốn lượt gọi Gemini)
 import { getLatest } from "../../ws/hub.js";
 import { isFanOn } from "../CB-02_quat/fanService.js"; // CB-02
+import { getCurtainStatus } from "../CB-03_rem/index.js"; // CB-03 (K' Vớn)
 import { vnTime } from "./timeVN.js";
 
 const STALE_MS = 60 * 1000; // DHT22 gửi mỗi 5 giây; quá 1 phút không có tin = mất kết nối
@@ -19,7 +20,7 @@ export function getRoomSnapshot() {
         present: motion ? motion.present : null, // null = chưa có dữ liệu radar
         lastSeen: motion?.lastSeen ?? null,
         fanOn: isFanOn(),
-        // TODO CB-03 (K' Vớn): thêm độ mở rèm hiện tại khi có
+        curtain: getCurtainStatus(), // CB-03 (K' Vớn)
     };
 }
 
@@ -36,7 +37,13 @@ export function buildRoomStatus(s) {
     else lines.push(`- Hiện diện: ${s.present ? "có người" : "không có người"}`
         + (s.lastSeen ? `, lần cuối thấy người lúc ${vnTime(s.lastSeen)}` : ""));
     lines.push(`- Quạt: ${s.fanOn ? "đang bật" : "đang tắt"}`);
-    lines.push("- Rèm: chưa hỗ trợ điều khiển qua chatbot");
+    if (!s.curtain || !s.curtain.known) {
+        lines.push("- Rèm: chưa rõ trạng thái hiện tại");
+    } else if (!s.curtain.online) {
+        lines.push(`- Rèm: mất kết nối (vị trí gần nhất ${s.curtain.percent}%)`);
+    } else {
+        lines.push(`- Rèm: đang mở ${s.curtain.percent}%${s.curtain.moving ? " (đang di chuyển)" : ""}`);
+    }
     return lines.join("\n");
 }
 

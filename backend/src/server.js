@@ -11,7 +11,7 @@ import { connectDb } from "./db/mongo.js";
 import eventsRouter from "./features/NC-04_lich-su-hoat-dong/eventsRoutes.js";
 import presenceRouter from "./features/NC-02_hien-dien/presenceRoutes.js";
 import fanRouter from "./features/CB-02_quat/fanRoutes.js";
-import { initFan, markFanOffByAllOff } from "./features/CB-02_quat/fanService.js";
+import { initFan, markFanOffByAllOff, markFanOffByOffline } from "./features/CB-02_quat/fanService.js";
 import chatRouter from "./features/NC-08_chatbot/chatRoutes.js";
 import profileRouter from "./features/NC-08_chatbot/profileRoutes.js";
 import { ensureChatIndexes } from "./features/NC-08_chatbot/chatsRepo.js";
@@ -52,6 +52,7 @@ const deviceHealth = createDeviceHealthTracker({
     curtain?.curtainService.setDeviceOnline(online);
     broadcast({ type: "device", online, ts });
     if (!online) {
+      markFanOffByOffline(); // CB-02: khi ESP32 mất điện/reset, relay tự tắt -> đồng bộ nút quạt trên web về Tắt
       checkOfflineAlert({ reason, ts }).catch((e) => console.error("[NC-06]", e.message));
     }
   },

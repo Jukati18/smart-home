@@ -1,4 +1,4 @@
-// CB-03 (K' Vớn): thanh trượt độ mở rèm cuộn 0-100% (0..2000 bước) + chỉnh khít mép an toàn chỉ khi đang ở 0%
+// CB-03 (K' Vớn): thanh trượt độ mở rèm cuộn 0-100% (0..3500 bước) + chỉnh khít mép an toàn chỉ khi đang ở 0%
 import { useEffect, useRef, useState } from "react";
 import Card from "../../components/Card";
 import useSocket from "../../hooks/useSocket";

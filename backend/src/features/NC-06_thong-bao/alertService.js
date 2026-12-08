@@ -77,5 +77,17 @@ export function createAlertService({ settingsRepo, telegramService }) {
         });
     }
 
-    return { checkEnvAlert, checkForecastAlert, checkMotionAlert, checkOfflineAlert };
+    async function checkAnomalyAlert({ severity, message, ts } = {}) {
+        if (severity !== "critical" || !message) {
+            return { sent: false, reason: "not_critical" };
+        }
+        const settings = await settingsRepo.getSettings();
+        return telegramService.sendAlert({
+            type: "anomaly",
+            chatId: settings.telegramChatId,
+            text: `[SmartHome] Cảnh báo bất thường nghiêm trọng (${formatTime(ts)}): ${message}`,
+        });
+    }
+
+    return { checkEnvAlert, checkForecastAlert, checkMotionAlert, checkOfflineAlert, checkAnomalyAlert };
 }

@@ -7,8 +7,7 @@ import { setFan } from "../CB-02_quat/fanService.js"; // CB-02
 import { PREFERENCES, setPreference, addMemory, removeMemory, clearMemories, getProfile } from "./profileRepo.js";
 import { vnTime } from "./timeVN.js";
 import { getLatestForecast } from "../NC-11_du-bao/forecastRepo.js"; // NC-11
-
-// TODO CB-03 (K' Vớn): thêm tool set_curtain(percent) gọi setCurtain(percent, "Chatbot")
+import { setCurtain } from "../CB-03_rem/index.js"; // CB-03 (K' Vớn)
 
 export const toolDeclarations = [
     {
@@ -47,6 +46,15 @@ export const toolDeclarations = [
         },
     },
     {
+        name: "set_curtain",
+        description: "Đặt độ mở rèm từ 0% (đóng kín) đến 100% (mở hoàn toàn). Chỉ gọi khi người dùng yêu cầu rõ ràng.",
+        parametersJsonSchema: {
+            type: "object",
+            properties: { percent: { type: "integer", minimum: 0, maximum: 100, description: "Độ mở rèm từ 0 đến 100 (%)" } },
+            required: ["percent"],
+        },
+    },
+    {
         name: "update_preference",
         description: "Lưu một sở thích người dùng TỰ NÓI RA. Khóa: addressAs (cách gọi người dùng), replyStyle (\"ngắn\" hoặc \"chi tiết\"), "
             + "comfortTempMin, comfortTempMax (°C), preferredCurtain (% độ mở rèm). Truyền value rỗng để xóa sở thích đó.",
@@ -81,7 +89,7 @@ export const toolDeclarations = [
 ];
 
 // Tool làm thay đổi trạng thái: kết quả hiện thành thẻ hành động dưới câu trả lời trên web
-export const MUTATING_TOOLS = new Set(["set_fan", "update_preference", "save_memory", "forget_memory"]);
+export const MUTATING_TOOLS = new Set(["set_fan", "set_curtain", "update_preference", "save_memory", "forget_memory"]);
 
 const RANGES = { "1h": 60 * 60 * 1000, "24h": 24 * 60 * 60 * 1000, "7d": 7 * 24 * 60 * 60 * 1000 };
 const round1 = (x) => Math.round(x * 10) / 10;
@@ -144,6 +152,16 @@ const handlers = {
         try {
             await setFan(on, "Chatbot");
             return { ok: true, fanOn: on, action: on ? "Đã bật quạt" : "Đã tắt quạt" };
+        } catch (e) { return { ok: false, error: e.message }; }
+    },
+
+    set_curtain: async ({ percent }) => {
+        if (!Number.isInteger(percent) || percent < 0 || percent > 100) {
+            return { ok: false, error: "percent phải là số nguyên từ 0 đến 100" };
+        }
+        try {
+            setCurtain(percent, "Chatbot");
+            return { ok: true, percent, action: percent === 0 ? "Đã gửi lệnh đóng rèm (0%)" : `Đã gửi lệnh mở rèm ${percent}%` };
         } catch (e) { return { ok: false, error: e.message }; }
     },
 
