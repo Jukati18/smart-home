@@ -2,6 +2,9 @@
 import bcrypt from "bcryptjs";
 import { ObjectId } from "mongodb";
 
+export const OWNER_ROLE = "Chủ nhà";
+export const MEMBER_ROLE = "Thành viên";
+
 export function normalizeEmail(email) {
     return typeof email === "string" ? email.trim().toLowerCase() : "";
 }
@@ -13,7 +16,7 @@ export function sanitizeUser(doc) {
         id: String(doc._id),
         name: doc.name,
         email: doc.email,
-        role: doc.role || "Chủ nhà",
+        role: doc.role || MEMBER_ROLE,
         createdAt: doc.createdAt ?? null,
     };
 }
@@ -35,10 +38,25 @@ export function createUsersRepo({ getDb, saltRounds = 10 } = {}) {
     let indexPromise = null;
     const col = () => getDb().collection("users");
 
-    // Tạo unique index trên email một lần trước khi ghi dữ liệu
+    // Tạo unique index trên email và đảm bảo tối đa 1 tài khoản Chủ nhà
     async function ensureIndex() {
         if (!indexPromise) {
-            indexPromise = col().createIndex({ email: 1 }, { unique: true }).catch((err) => {
+            indexPromise = (async () => {
+                await col().createIndex({ email: 1 }, { unique: true });
+                try {
+                    await col().createIndex(
+                        { role: 1 },
+                        { unique: true, partialFilterExpression: { role: OWNER_ROLE } }
+                    );
+                } catch (err) {
+                    // DB cũ có thể đã tồn tại nhiều tài khoản Chủ nhà trước khi bật ràng buộc
+                    if (err?.code === 11000) {
+                        console.warn("[NC-09] Bỏ qua unique index Chủ nhà do DB hiện có nhiều hơn 1 Chủ nhà");
+                    } else {
+                        throw err;
+                    }
+                }
+            })().catch((err) => {
                 indexPromise = null;
                 throw err;
             });
@@ -46,7 +64,12 @@ export function createUsersRepo({ getDb, saltRounds = 10 } = {}) {
         return indexPromise;
     }
 
-    async function createUser({ name, email, password }) {
+    async function hasUsers() {
+        const doc = await col().findOne({}, { projection: { _id: 1 } });
+        return Boolean(doc);
+    }
+
+    async function createUser({ name, email, password, role = MEMBER_ROLE }) {
         await ensureIndex();
         const normalized = normalizeEmail(email);
         const passwordHash = await bcrypt.hash(password, saltRounds);
@@ -54,14 +77,19 @@ export function createUsersRepo({ getDb, saltRounds = 10 } = {}) {
             name: name.trim(),
             email: normalized,
             passwordHash,
-            role: "Chủ nhà",
+            role,
             createdAt: new Date(),
         };
         try {
             const res = await col().insertOne(doc);
             return sanitizeUser({ ...doc, _id: res.insertedId ?? doc._id });
         } catch (err) {
-            if (err?.code === 11000) throw httpError(409, "Email đã được sử dụng");
+            if (err?.code === 11000) {
+                if (err?.keyPattern?.role || String(err?.message || "").includes("role_1")) {
+                    throw httpError(409, "Hệ thống đã có Chủ nhà, vui lòng dùng mã mời để đăng ký");
+                }
+                throw httpError(409, "Email đã được sử dụng");
+            }
             throw err;
         }
     }
@@ -114,6 +142,7 @@ export function createUsersRepo({ getDb, saltRounds = 10 } = {}) {
 
     return {
         ensureIndex,
+        hasUsers,
         createUser,
         findByEmail,
         findById,

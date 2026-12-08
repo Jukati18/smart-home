@@ -5,7 +5,14 @@ async function parseJson(res) {
     return res.json().catch(() => ({}));
 }
 
-// Dùng cho các API công khai (/api/auth/login, /api/auth/register): không gắn token, không tự chuyển trang khi 401
+// Dùng cho các API công khai (/api/auth/*): không gắn token, không tự chuyển trang khi 401
+export async function apiPublicGet(path) {
+    const res = await fetch(BASE + path);
+    const data = await parseJson(res);
+    if (!res.ok) throw new Error(data.error || "API lỗi " + res.status);
+    return data;
+}
+
 export async function apiPublicPost(path, body) {
     const res = await fetch(BASE + path, {
         method: "POST",

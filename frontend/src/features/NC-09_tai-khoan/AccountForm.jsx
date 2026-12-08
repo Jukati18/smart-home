@@ -18,6 +18,11 @@ export default function AccountForm() {
   const [pwdErr, setPwdErr] = useState("");
   const [savingPwd, setSavingPwd] = useState(false);
 
+  const [invite, setInvite] = useState(null);
+  const [inviteErr, setInviteErr] = useState("");
+  const [inviteCopied, setInviteCopied] = useState(false);
+  const [creatingInvite, setCreatingInvite] = useState(false);
+
   useEffect(() => {
     let alive = true;
     apiGet("/api/me")
@@ -80,6 +85,37 @@ export default function AccountForm() {
     }
   };
 
+  const createInvite = async () => {
+    setInviteErr("");
+    setInviteCopied(false);
+    setCreatingInvite(true);
+    try {
+      const data = await apiSend("/api/invites", "POST", { ttlMinutes: 30 });
+      setInvite(data);
+    } catch (err) {
+      setInviteErr(err.message || "Không tạo được mã mời.");
+    } finally {
+      setCreatingInvite(false);
+    }
+  };
+
+  const copyInvite = async () => {
+    if (!invite?.code || !navigator.clipboard) return;
+    try {
+      await navigator.clipboard.writeText(invite.code);
+      setInviteCopied(true);
+    } catch {
+      setInviteErr("Không sao chép được, hãy bôi đen mã để chép thủ công.");
+    }
+  };
+
+  const formatExpiry = (iso) => {
+    if (!iso) return "";
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return "";
+    return d.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
+  };
+
   return (
     <>
       <Card title="Thông tin cá nhân">
@@ -130,6 +166,33 @@ export default function AccountForm() {
           </div>
         </form>
       </Card>
+
+      {saved.role === "Chủ nhà" && (
+        <Card title="Mời thành viên">
+          <p className="muted">
+            Tạo mã mời dùng 1 lần (hiệu lực 30 phút) để thành viên trong gia đình đăng ký tài khoản.
+          </p>
+          {invite && (
+            <div className="field">
+              <span>Mã mời</span>
+              <strong>{invite.code}</strong>
+              <span className="muted">Hết hạn lúc {formatExpiry(invite.expiresAt)}</span>
+            </div>
+          )}
+          {inviteErr && <p style={{ color: "#c0392b" }}>{inviteErr}</p>}
+          {inviteCopied && <p className="muted">Đã sao chép mã mời.</p>}
+          <div className="actions">
+            {invite && (
+              <button type="button" className="btn" onClick={copyInvite}>
+                Sao chép mã
+              </button>
+            )}
+            <button type="button" className="btn primary" onClick={createInvite} disabled={creatingInvite}>
+              {creatingInvite ? "Đang tạo..." : "Tạo mã mời"}
+            </button>
+          </div>
+        </Card>
+      )}
     </>
   );
 }
