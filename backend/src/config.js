@@ -27,6 +27,7 @@ export const config = {
         curtain: "smarthome/cmd/curtain",    // CB-03 (K' Vớn)
         curtainStatus: "smarthome/status/curtain", // CB-03: trạng thái rèm retained (K' Vớn)
         deviceStatus: "smarthome/status/device",   // CB-03 & NC-06: LWT online/offline tập trung
+        lightStatus: "smarthome/status/light",     // NC-01 (Tùng): trạng thái đèn LED WS2812 retained
         allOff: "smarthome/cmd/all-off",     // NC-02: turn off every device when the room is empty (Viet)
     },
     jwt: {

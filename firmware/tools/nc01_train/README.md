@@ -2,7 +2,7 @@
 
 Người phụ trách: Tùng. Kế hoạch đầy đủ nằm ở `plan_NC-01.md`, kịch bản thu âm ở `kich_ban_thu_am_NC-01.md` (cả hai ở gốc repo).
 
-Hiện thư mục này mới có **công cụ thu âm** (Bước 2). Phần trích đặc trưng và train sẽ thêm ở Bước 4–5.
+Hiện thư mục này đã có đầy đủ **công cụ thu âm** (Bước 2), **trích đặc trưng & kiểm tra khớp** (Bước 4) và **train DS-CNN int8** (Bước 5).
 
 ## 1. Cài đặt (một lần)
 
@@ -59,6 +59,21 @@ Nếu chỉ cắm được vào cổng UART/COM thì để *USB CDC On Boot: Dis
 ```
 
 Chế độ này dùng âm thanh giả và lưu vào thư mục tạm của hệ điều hành, **không** ghi vào `voice_data/`.
+
+## 6. Trích đặc trưng, train model DS-CNN int8 & kiểm tra khớp
+
+```bash
+# 1. Xuất bảng đặc trưng (nc01_features_tables.h) và mẫu kiểm tra khớp (parity_test)
+.venv/bin/python parity_check.py --export
+
+# 2. Train DS-CNN (chuẩn hoá A/B, bản 16-32-64 và 8-16-32), lượng tử hoá int8 và xuất nc01_model.h
+.venv/bin/python train.py --epochs 40 --aug 16
+
+# 3. Đánh giá lại bản int8 so với bản float
+.venv/bin/python eval_tflite.py
+```
+
+Kết quả model được xuất thẳng vào `firmware/smarthome/nc01_model.h` và `firmware/smarthome/nc01_features_tables.h`, kèm biểu đồ ở `reports/`.
 
 ## Lưu ý
 

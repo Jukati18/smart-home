@@ -1,0 +1,100 @@
+{
+  "best": {
+    "name": "dscnn_16_32_64_A",
+    "normalize_window": false,
+    "channels": [
+      16,
+      32,
+      64
+    ],
+    "params": 4101,
+    "val_acc": 0.75,
+    "test_acc_float": 0.9166666666666666,
+    "test_acc_int8": 0.9166666666666666,
+    "tflite_size_bytes": 14528,
+    "quant_info": {
+      "input_scale": 0.09338607639074326,
+      "input_zero_point": 20,
+      "output_scale": 0.00390625,
+      "output_zero_point": -128
+    },
+    "labels": [
+      "bat_den",
+      "tat_den",
+      "doi_mau",
+      "unknown",
+      "noise"
+    ],
+    "confusion_matrix": [
+      [
+        5,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        4,
+        0,
+        1,
+        0
+      ],
+      [
+        0,
+        0,
+        6,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        5,
+        0
+      ],
+      [
+        0,
+        1,
+        0,
+        0,
+        2
+      ]
+    ]
+  },
+  "all_runs": [
+    {
+      "name": "dscnn_16_32_64_A",
+      "params": 4101,
+      "val_acc": 0.75,
+      "test_acc_float": 0.9166666666666666,
+      "test_acc_int8": 0.9166666666666666,
+      "tflite_size_bytes": 14528
+    },
+    {
+      "name": "dscnn_8_16_32_A",
+      "params": 1413,
+      "val_acc": 0.5416666666666666,
+      "test_acc_float": 0.5833333333333334,
+      "test_acc_int8": 0.5833333333333334,
+      "tflite_size_bytes": 9944
+    },
+    {
+      "name": "dscnn_16_32_64_B",
+      "params": 4101,
+      "val_acc": 0.875,
+      "test_acc_float": 0.875,
+      "test_acc_int8": 0.8333333333333334,
+      "tflite_size_bytes": 14640
+    },
+    {
+      "name": "dscnn_8_16_32_B",
+      "params": 1413,
+      "val_acc": 0.875,
+      "test_acc_float": 0.8333333333333334,
+      "test_acc_int8": 0.8333333333333334,
+      "tflite_size_bytes": 9952
+    }
+  ]
+}

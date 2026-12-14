@@ -17,6 +17,7 @@ export function connectMqtt(onMessage) {
             config.topics.motion,
             config.topics.curtainStatus,
             config.topics.deviceStatus,
+            config.topics.lightStatus,
         ]);
     });
     // Lớp chắn cuối: một handler lỗi chỉ in log, không làm sập cả backend

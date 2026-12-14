@@ -12,7 +12,7 @@ load_dotenv(ROOT.parent / "backend" / ".env")
 MONGODB_URI = os.getenv("MONGODB_URI")
 MONGODB_DB = os.getenv("MONGODB_DB", "smarthome")
 
-DATA_DIR = ROOT.parent / "data"            # CSV dữ liệu của một nhóm khác (sensor_logs_rows*.csv), dùng tạm để train
+DATA_DIR = ROOT.parent / "data"           
 MODEL_DIR = ROOT / "models"
 MODEL_PATH = MODEL_DIR / "forecast.joblib"
 META_PATH = MODEL_DIR / "model_meta.json"

@@ -3,4 +3,5 @@
 #include <Arduino.h>
 
 void voiceSetup();   // khởi tạo LED và tạo FreeRTOS task nghe lệnh
+void voiceLoop();    // publish trạng thái đèn lên MQTT từ loop() khi có mạng
 void voiceAllOff();  // tắt vòng LED (lệnh all-off)

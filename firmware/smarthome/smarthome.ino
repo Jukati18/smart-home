@@ -30,5 +30,5 @@ void loop() {
     presenceLoop();
     fanLoop();
     curtainLoop();
-    // NC-01 chạy trong FreeRTOS task riêng (nc01_voice.cpp), không gọi ở đây
+    voiceLoop();
 }

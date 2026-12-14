@@ -6,6 +6,7 @@ import { config } from "./config.js";
 import { initWs, broadcast } from "./ws/hub.js";
 import { connectMqtt } from "./mqtt/client.js";
 import { handleEnv } from "./features/CB-01_nhiet-do-do-am/envHandler.js";
+import { handleLight } from "./features/NC-01_giong-noi/lightHandler.js";
 import { handleMotion, startAbsenceWatcher } from "./features/NC-02_hien-dien/motionHandler.js";
 import { connectDb } from "./db/mongo.js";
 import eventsRouter from "./features/NC-04_lich-su-hoat-dong/eventsRoutes.js";
@@ -68,6 +69,9 @@ const mqttClient = connectMqtt((topic, raw, packet) => {
   if (topic === config.topics.motion) {
     deviceHealth.observeMotion(raw, { retained });
     handleMotion(raw, broadcast); // NC-02
+  }
+  if (topic === config.topics.lightStatus) {
+    handleLight(raw, broadcast, { retained }); // NC-01
   }
   if (topic === config.topics.curtainStatus && curtain) {
     const snap = curtain.handleCurtainStatus(raw);

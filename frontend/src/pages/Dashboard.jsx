@@ -3,6 +3,7 @@ import TempHumidityCard from "../features/CB-01_nhiet-do-do-am/TempHumidityCard"
 import PresenceCard from "../features/NC-02_hien-dien/PresenceCard";              // Việt
 import RecentActivityCard from "../features/NC-04_lich-su-hoat-dong/RecentActivityCard"; // Việt
 import FanCard from "../features/CB-02_quat/FanCard";                             // Tùng
+import LightCard from "../features/NC-01_giong-noi/LightCard";                      // Tùng
 import CurtainCard from "../features/CB-03_rem/CurtainCard";                      // K' Vớn
 import NotifyCard from "../features/NC-06_thong-bao/NotifyCard";                  // K' Vớn
 import ForecastCard from "../features/NC-11_du-bao/ForecastCard";                // Tùng
@@ -13,8 +14,9 @@ export default function Dashboard() {
     <div className="grid2">
       <TempHumidityCard /><PresenceCard />
       <FanCard /><CurtainCard />
-      <NotifyCard /><RecentActivityCard />
-      <ForecastCard /><AnomalyCard />
+      <LightCard /><NotifyCard />
+      <RecentActivityCard /><ForecastCard />
+      <AnomalyCard />
     </div>
   );
 }

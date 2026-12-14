@@ -25,7 +25,9 @@ firmware/smarthome/
 ├── nc02_presence.*        # Việt:   LD2410C -> smarthome/sensor/motion    (khung, chờ điền)
 ├── cb02_fan.*             # Tùng:   relay quạt <- smarthome/cmd/fan       (xong)
 ├── cb03_curtain.*         # K' Vớn: stepper rèm <- smarthome/cmd/curtain  (khung, chờ chép firmware rèm)
-└── nc01_voice.*           # Tùng:   INMP441 + WS2812, task FreeRTOS riêng (LED xong, chưa có model)
+├── nc01_voice.*           # Tùng:   INMP441 + WS2812, 2 task FreeRTOS + DS-CNN int8 (đã tích hợp model)
+├── nc01_features.*        # Tùng:   trích đặc trưng log-mel 49x40 bằng esp-dsp
+└── nc01_model.h           # Tùng:   model DS-CNN int8 sinh tự động từ nc01_train/train.py
 ```
 
 Mỗi module có các hàm cùng một mẫu:
@@ -52,7 +54,7 @@ Module gửi dữ liệu bằng `netPublish(topic, payload)`.
    | ld2410 | ncmreynolds | NC-02 |
    | AccelStepper | Mike McCauley | CB-03 |
    | Adafruit NeoPixel | Adafruit | NC-01 |
-   | Thư viện Edge Impulse (file `.zip`, *Sketch → Include Library → Add .ZIP Library*) | – | NC-01, khi có model |
+   | Chirale_TensorFlowLite (bản 2.0.0) | Chirale | NC-01 (TFLite Micro int8; **bắt buộc**, không dùng TensorFlowLite_ESP32) |
 
    Cả nhóm nên dùng **cùng phiên bản**. Khi nạp thành công lần đầu, ghi lại phiên bản từng thư viện vào bảng này.
 
@@ -92,7 +94,7 @@ Kiểm tra: `git status` **không** được thấy `secrets.h`. File này đã 
    | USB CDC On Boot | **Enabled** nếu cắm vào cổng có chữ "USB"; **Disabled** nếu cắm vào cổng "UART"/"COM" |
    | Flash Size | đúng với board (bản N16R8 là 16MB) |
    | PSRAM | **OPI PSRAM** nếu board có chữ R8 (ví dụ N16R8); **Disabled** nếu không có PSRAM |
-   | Partition Scheme | mặc định; khi có model NC-01 lớn thì chọn loại có app lớn hơn (ví dụ "Huge APP") |
+   | Partition Scheme | **16M Flash (3MB APP/9.9MB FATFS)** (bắt buộc khi có TFLite Micro NC-01) |
 
 3. Bấm **Upload**, rồi mở **Serial Monitor** ở tốc độ **115200**. Phải thấy:
    - `[MAIN] SmartHome nhóm 9 khởi động`,
