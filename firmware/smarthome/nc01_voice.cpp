@@ -1,5 +1,5 @@
 // NC-01 (Tùng): Nhận lệnh giọng nói offline (INMP441 + DS-CNN int8 trên chip) và điều khiển vòng LED WS2812.
-// Thiết kế 2 task FreeRTOS trên core 0 (micTask ưu tiên 5, inferTask ưu tiên 1) + voiceLoop() trên core 1.
+// Thiết kế 2 task FreeRTOS trên core 0 (micTask ưu tiên 5, inferTask ưu tiên 2) + voiceLoop() trên core 1.
 #include "nc01_voice.h"
 
 #include <Adafruit_NeoPixel.h>
@@ -82,7 +82,6 @@ static void renderRingLocked() {
 
 static void flashFeedback() {
     xSemaphoreTake(ringLock, portMAX_DELAY);
-    bool wasOn = ledOn;
     ring.fill(ring.Color(120, 120, 120));
     ring.show();
     xSemaphoreGive(ringLock);
@@ -90,7 +89,6 @@ static void flashFeedback() {
     vTaskDelay(pdMS_TO_TICKS(80));
 
     xSemaphoreTake(ringLock, portMAX_DELAY);
-    ledOn = wasOn;
     renderRingLocked();
     xSemaphoreGive(ringLock);
 }
@@ -98,6 +96,8 @@ static void flashFeedback() {
 // cmdIdx: 0 = bat_den, 1 = tat_den, 2 = doi_mau
 static void applyCommand(int cmdIdx) {
     bool changed = false;
+    bool onCopy = false;
+    const char* hexCopy = nullptr;
 
     xSemaphoreTake(ringLock, portMAX_DELAY);
     if (cmdIdx == 0) {           // bat_den
@@ -119,6 +119,8 @@ static void applyCommand(int cmdIdx) {
     if (changed) {
         lightDirty = true;
         lightBy = "voice";
+        onCopy = ledOn;
+        hexCopy = PALETTE[colorIndex].hex;
         renderRingLocked();
     }
     xSemaphoreGive(ringLock);
@@ -128,7 +130,7 @@ static void applyCommand(int cmdIdx) {
             flashFeedback();
         }
         Serial.printf("[NC-01] Lenh: %s -> LED %s (%s)\n",
-                      NC01_LABELS[cmdIdx], ledOn ? "BAT" : "TAT", PALETTE[colorIndex].hex);
+                      NC01_LABELS[cmdIdx], onCopy ? "BAT" : "TAT", hexCopy);
     }
 }
 
@@ -237,6 +239,14 @@ static void inferTask(void*) {
     TfLiteTensor* output = interpreter.output(0);
     Serial.printf("[NC-01] TFLM san sang (arena da dung: %u / %u bytes)\n",
                   (unsigned)interpreter.arena_used_bytes(), (unsigned)TENSOR_ARENA_SIZE);
+
+    // Chỉ bật micro I2S và tạo micTask sau khi FFT + TFLM đã sẵn sàng nhận dữ liệu, tránh tràn buffer lúc boot
+    if (!initI2sMic()) {
+        Serial.println("[NC-01] Loi khoi tao micro I2S INMP441");
+        vTaskDelete(nullptr);
+        return;
+    }
+    xTaskCreatePinnedToCore(micTask, "nc01_mic", 4096, nullptr, 5, nullptr, 0);
 
     static int16_t pcmWindow[NC01_WINDOW_SAMPLES];
     static float featWindow[NC01_N_FRAMES * NC01_N_MELS];
@@ -388,13 +398,8 @@ void voiceSetup() {
     xSemaphoreGive(ringLock);
 
     audioStream = xStreamBufferCreate(NC01_WINDOW_SAMPLES * sizeof(int16_t), HOP_SAMPLES * sizeof(int16_t));
-    if (!initI2sMic()) {
-        Serial.println("[NC-01] Loi khoi tao micro I2S INMP441");
-        return;
-    }
-
-    xTaskCreatePinnedToCore(micTask, "nc01_mic", 4096, nullptr, 5, nullptr, 0);
-    xTaskCreatePinnedToCore(inferTask, "nc01_infer", 8192, nullptr, 1, nullptr, 0);
+    // Khởi tạo inferTask trước (ưu tiên 2); sau khi nạp xong FFT + TFLM sẽ tự bật I2S và tạo micTask
+    xTaskCreatePinnedToCore(inferTask, "nc01_infer", 8192, nullptr, 2, nullptr, 0);
     Serial.println("[NC-01] Giong noi offline + vong LED WS2812 san sang");
 }
 

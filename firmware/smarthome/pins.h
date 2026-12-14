@@ -30,4 +30,4 @@
 #define PIN_MIC_WS 11
 #define PIN_MIC_SD 10
 #define PIN_LED_RING 15
-#define LED_RING_COUNT 12            // số LED trên vòng, đổi theo vòng thật
+#define LED_RING_COUNT 8             // số LED trên vòng, đổi theo vòng thật
