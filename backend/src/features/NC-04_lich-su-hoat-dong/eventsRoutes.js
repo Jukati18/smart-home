@@ -6,7 +6,7 @@ import { getEvents, getTodaySummary } from "./eventsRepo.js";
 import { requireAuth } from "../NC-09_tai-khoan/index.js"; // NC-09 (K' Vớn)
 
 const router = Router();
-router.use(requireAuth); // NC-09 (K' Vớn): bảo vệ các API lịch sử bằng JWT
+router.use(["/events", "/summary"], requireAuth); // chỉ chặn đường của NC-04 (router gắn ở /api)
 
 router.get("/events", async (req, res) => {
     try {
