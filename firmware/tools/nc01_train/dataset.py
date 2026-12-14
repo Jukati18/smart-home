@@ -11,6 +11,23 @@ from features import SAMPLE_RATE, WINDOW_SAMPLES, extract_log_mel
 
 LABELS = ["bat_den", "tat_den", "doi_mau", "unknown", "noise"]
 LABEL_TO_ID = {name: idx for idx, name in enumerate(LABELS)}
+TARGET_SPEECH_RMS = 0.12  # ~3930 trên thang int16, đưa các lớp giọng nói về cùng mặt bằng trước khi augment
+
+
+def normalize_speech_rms(
+    audio: np.ndarray,
+    target_rms: float = TARGET_SPEECH_RMS,
+    max_peak: float = 0.95,
+) -> np.ndarray:
+    """Scale speech window to a consistent target RMS without introducing new clipping."""
+    rms = float(np.sqrt(np.mean(audio * audio)))
+    if rms < 1e-5:
+        return audio.astype(np.float32)
+    gain = target_rms / rms
+    peak = float(np.max(np.abs(audio)) + 1e-8)
+    if peak * gain > max_peak:
+        gain = max_peak / peak
+    return np.clip(audio * gain, -1.0, 1.0).astype(np.float32)
 
 
 def resolve_voice_data_dir() -> Path:
@@ -110,6 +127,8 @@ def augment_waveform(
             x = librosa.effects.pitch_shift(x, sr=SAMPLE_RATE, n_steps=n_steps)
 
     x = random_crop_1s(x, rng, max_shift_ms=320)
+    # Chuẩn hoá RMS về cùng mặt bằng trước khi nhân gain ngẫu nhiên để tránh bias âm lượng giữa các lớp
+    x = normalize_speech_rms(x)
 
     # Volume gain: -18 dB to +4 dB, avoiding extra artificial clipping
     gain_db = float(rng.uniform(-18.0, 4.0))
@@ -171,6 +190,16 @@ def build_splits(
     """Return train/val/test feature tensors (N, 49, 40, 1) and labels."""
     audios, y_all, _ = load_raw_dataset()
 
+    # Cảnh báo nhanh nếu tập dữ liệu có file bị clipping nặng (>= 10 mẫu chạm biên ±0.99)
+    clipped_by_label: dict[str, int] = {}
+    for aud, lbl_id in zip(audios, y_all):
+        w = extract_best_1s_window(aud)
+        if int(np.sum(np.abs(w) >= 0.99)) >= 10:
+            name = LABELS[int(lbl_id)]
+            clipped_by_label[name] = clipped_by_label.get(name, 0) + 1
+    if clipped_by_label:
+        print(f"[WARN] Phat hien file bi clipping (vo tieng): {clipped_by_label} (chay check_dataset.py de xem chi tiet)")
+
     sss1 = StratifiedShuffleSplit(n_splits=1, test_size=0.30, random_state=seed)
     train_idx, temp_idx = next(sss1.split(np.zeros(len(y_all)), y_all))
 
@@ -189,6 +218,8 @@ def build_splits(
         lbl = int(y_all[i])
         lbl_name = LABELS[lbl]
         clean_1s = extract_best_1s_window(audios[i])
+        if lbl_name != "noise":
+            clean_1s = normalize_speech_rms(clean_1s)
         x_train_list.append(extract_log_mel(clean_1s, normalize_window=normalize_window))
         y_train_list.append(lbl)
         for _ in range(aug_per_sample):
@@ -199,7 +230,12 @@ def build_splits(
             y_train_list.append(lbl)
 
     def _eval_split(indices: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-        xs = [extract_log_mel(extract_best_1s_window(audios[i]), normalize_window=normalize_window) for i in indices]
+        xs = []
+        for i in indices:
+            w = extract_best_1s_window(audios[i])
+            if LABELS[int(y_all[i])] != "noise":
+                w = normalize_speech_rms(w)
+            xs.append(extract_log_mel(w, normalize_window=normalize_window))
         ys = y_all[indices]
         return np.array(xs, dtype=np.float32)[..., None], ys
 
