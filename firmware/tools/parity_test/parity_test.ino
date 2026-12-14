@@ -4,6 +4,7 @@
 #include <math.h>
 
 #include "../../smarthome/nc01_features.h"
+#include "../../smarthome/nc01_features.cpp"
 #include "nc01_parity_samples.h"
 
 void setup() {

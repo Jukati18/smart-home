@@ -25,12 +25,12 @@
 #define MIC_SHIFT 14
 #define I2S_CHUNK_SAMPLES 256
 #define HOP_SAMPLES 4000          // 250 ms ở 16 kHz
-#define VAD_K 3.0f
-#define VAD_RMS_MIN 120.0f
+#define VAD_K 2.8f
+#define VAD_RMS_MIN 250.0f
 #define VAD_HANGOVER_HOPS 4       // 4 x 250 ms = 1 giây
-#define PROB_PAIR_AVG_MIN 0.75f
-#define PROB_SINGLE_MIN 0.90f
-#define REFRACTORY_MS 1000
+#define PROB_PAIR_AVG_MIN 0.82f
+#define PROB_SINGLE_MIN 0.95f
+#define REFRACTORY_MS 1500
 #define TENSOR_ARENA_SIZE (36 * 1024)
 
 struct ColorEntry {
@@ -115,20 +115,21 @@ static void applyCommand(int cmdIdx) {
     if (changed) {
         lightDirty = true;
         lightBy = "voice";
+        renderRingLocked();
     }
-    renderRingLocked();
     xSemaphoreGive(ringLock);
 
-    // Chớp phản hồi nhẹ để người dùng biết mạch đã nghe lệnh
-    flashFeedback();
-    Serial.printf("[NC-01] Lenh: %s -> LED %s (%s)\n",
-                  NC01_LABELS[cmdIdx], ledOn ? "BAT" : "TAT", PALETTE[colorIndex].hex);
+    if (changed) {
+        flashFeedback();
+        Serial.printf("[NC-01] Lenh: %s -> LED %s (%s)\n",
+                      NC01_LABELS[cmdIdx], ledOn ? "BAT" : "TAT", PALETTE[colorIndex].hex);
+    }
 }
 
 static bool initI2sMic() {
     i2s_chan_config_t chanCfg = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_0, I2S_ROLE_MASTER);
     chanCfg.dma_desc_num = 8;
-    chanCfg.dma_desc_len = 512;
+    chanCfg.dma_frame_num = 512;
     if (i2s_new_channel(&chanCfg, nullptr, &rxHandle) != ESP_OK) {
         return false;
     }
@@ -235,8 +236,10 @@ static void inferTask(void*) {
     static float featWindow[NC01_N_FRAMES * NC01_N_MELS];
     memset(pcmWindow, 0, sizeof(pcmWindow));
 
-    float noiseRms = 100.0f;
+    float noiseRms = 0.0f;
+    int calibHops = 4;            // 1 giây đầu đo mức ồn nền thật của phòng
     int hangover = 0;
+    int activeHops = 0;
     int prevCmd = -1;
     float prevProb = 0.0f;
     uint32_t refractoryUntil = 0;
@@ -261,12 +264,25 @@ static void inferTask(void*) {
         }
         float rms = sqrtf((float)(sumSq / HOP_SAMPLES));
 
+        if (calibHops > 0) {
+            noiseRms = (noiseRms == 0.0f) ? rms : (0.5f * noiseRms + 0.5f * rms);
+            calibHops--;
+            continue;
+        }
+
         bool speech = (rms > VAD_K * noiseRms) && (rms > VAD_RMS_MIN);
         if (speech) {
             hangover = VAD_HANGOVER_HOPS;
+            activeHops++;
+            // Nếu VAD mở liên tục quá 5 giây (20 lát) -> nền phòng đã ồn lên, cập nhật lại noiseRms
+            if (activeHops > 20) {
+                noiseRms = 0.90f * noiseRms + 0.10f * rms;
+            }
         } else if (hangover > 0) {
             hangover--;
+            activeHops = 0;
         } else {
+            activeHops = 0;
             noiseRms = 0.95f * noiseRms + 0.05f * rms;
             prevCmd = -1;
             prevProb = 0.0f;
@@ -274,6 +290,8 @@ static void inferTask(void*) {
         }
 
         if ((int32_t)(millis() - refractoryUntil) < 0) {
+            prevCmd = -1;
+            prevProb = 0.0f;
             continue;
         }
 

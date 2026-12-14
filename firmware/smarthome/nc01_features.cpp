@@ -1,42 +1,92 @@
-// NC-01 (Tùng): Trích xuất đặc trưng log-mel 49x40 trên ESP32-S3 bằng esp-dsp.
+// NC-01 (Tùng): Trích xuất đặc trưng log-mel 49x40 trên ESP32-S3 (radix-2 FFT chuẩn khớp np.fft.rfft).
 #include "nc01_features.h"
 
 #include <math.h>
 #include <string.h>
-#include "esp_dsp.h"
 
-static float s_fftBuf[NC01_N_FFT * 2];
+#ifndef M_PI
+#define M_PI 3.14159265358979323846
+#endif
+
+static float s_fftRe[NC01_N_FFT];
+static float s_fftIm[NC01_N_FFT];
+static float s_twRe[NC01_N_FFT / 2];
+static float s_twIm[NC01_N_FFT / 2];
+static uint16_t s_bitRev[NC01_N_FFT];
 static bool s_fftReady = false;
 
 bool nc01FeaturesInit() {
     if (s_fftReady) return true;
-    esp_err_t err = dsps_fft2r_init_fc32(nullptr, NC01_N_FFT);
-    s_fftReady = (err == ESP_OK);
-    return s_fftReady;
+
+    for (int k = 0; k < NC01_N_FFT / 2; ++k) {
+        double angle = -2.0 * M_PI * (double)k / (double)NC01_N_FFT;
+        s_twRe[k] = (float)cos(angle);
+        s_twIm[k] = (float)sin(angle);
+    }
+
+    const int logN = 9;  // 2^9 = 512
+    for (int i = 0; i < NC01_N_FFT; ++i) {
+        uint16_t rev = 0;
+        for (int b = 0; b < logN; ++b) {
+            if ((i >> b) & 1) rev |= (uint16_t)(1U << (logN - 1 - b));
+        }
+        s_bitRev[i] = rev;
+    }
+
+    s_fftReady = true;
+    return true;
+}
+
+static void fft512Radix2(float* re, float* im) {
+    for (int i = 0; i < NC01_N_FFT; ++i) {
+        uint16_t j = s_bitRev[i];
+        if (i < j) {
+            float tr = re[i]; re[i] = re[j]; re[j] = tr;
+            float ti = im[i]; im[i] = im[j]; im[j] = ti;
+        }
+    }
+
+    for (int len = 2; len <= NC01_N_FFT; len <<= 1) {
+        int half = len >> 1;
+        int step = NC01_N_FFT / len;
+        for (int i = 0; i < NC01_N_FFT; i += len) {
+            for (int k = 0; k < half; ++k) {
+                float wRe = s_twRe[k * step];
+                float wIm = s_twIm[k * step];
+                int idxEven = i + k;
+                int idxOdd = idxEven + half;
+
+                float oddRe = re[idxOdd];
+                float oddIm = im[idxOdd];
+                float tRe = wRe * oddRe - wIm * oddIm;
+                float tIm = wRe * oddIm + wIm * oddRe;
+
+                re[idxOdd] = re[idxEven] - tRe;
+                im[idxOdd] = im[idxEven] - tIm;
+                re[idxEven] += tRe;
+                im[idxEven] += tIm;
+            }
+        }
+    }
 }
 
 void nc01FeaturesComputeFrame(const int16_t* pcm480, float* outMel40) {
     if (!s_fftReady) nc01FeaturesInit();
 
     for (int i = 0; i < NC01_FRAME_LEN; ++i) {
-        float x = ((float)pcm480[i] / 32768.0f) * NC01_HANN_WINDOW[i];
-        s_fftBuf[2 * i] = x;
-        s_fftBuf[2 * i + 1] = 0.0f;
+        s_fftRe[i] = ((float)pcm480[i] / 32768.0f) * NC01_HANN_WINDOW[i];
+        s_fftIm[i] = 0.0f;
     }
     for (int i = NC01_FRAME_LEN; i < NC01_N_FFT; ++i) {
-        s_fftBuf[2 * i] = 0.0f;
-        s_fftBuf[2 * i + 1] = 0.0f;
+        s_fftRe[i] = 0.0f;
+        s_fftIm[i] = 0.0f;
     }
 
-    dsps_fft2r_fc32(s_fftBuf, NC01_N_FFT);
-    dsps_bit_rev_fc32(s_fftBuf, NC01_N_FFT);
+    fft512Radix2(s_fftRe, s_fftIm);
 
-    // Phổ công suất |X[k]|^2 cho k = 0..256 (khớp np.fft.rfft)
     float power[NC01_N_BINS];
     for (int k = 0; k < NC01_N_BINS; ++k) {
-        float re = s_fftBuf[2 * k];
-        float im = s_fftBuf[2 * k + 1];
-        power[k] = re * re + im * im;
+        power[k] = s_fftRe[k] * s_fftRe[k] + s_fftIm[k] * s_fftIm[k];
     }
 
     for (int m = 0; m < NC01_N_MELS; ++m) {
