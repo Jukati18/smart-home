@@ -130,11 +130,20 @@ Từ lúc nói dứt câu đến lúc LED đổi màu thường mất **`0,2 –
 - Chờ gom lát hop 250 ms (trung bình ~125 ms) + thời gian tính đặc trưng & chạy model (`featMs + invokeMs`, mục tiêu `< 100 ms`) + thêm 250 ms nếu cần xác nhận cặp 2 lát liên tiếp.
 
 ### Đọc log trên Serial Monitor (`115200 baud`, bật `#define NC01_DEBUG`)
-- `[NC-01] idle rms=320 noise=310 thr=620 (tran 0)`: Mic đang hoạt động bình thường ở trạng thái im lặng; `rms=0` liên tục nghĩa là lỗi dây mic.
-- `[NC-01] vad rms=2400 noise=310 -> bat_den 0.91 [b=0.91 t=0.04 d=0.02 u=0.02 n=0.01] (18ms+25ms, tran 0)`:
-  - `b, t, d, u, n`: xác suất 5 lớp (`bat_den`, `tat_den`, `doi_mau`, `unknown`, `noise`).
-  - `18ms+25ms`: thời gian tính đặc trưng + thời gian chạy model (phải `< 250 ms`).
-  - `tran 0`: số lần tràn bộ đệm âm thanh (lý tưởng luôn bằng `0`).
+- Log im lặng (in mỗi 5 giây): `[NC-01] idle rms=320 noise=310 thr=620 (tran 0)` — mic đang hoạt động bình thường; `rms=0` liên tục nghĩa là lỗi dây mic hoặc sai chân `L/R` (phải nối GND).
+- Log có tiếng nói (in mỗi 250 ms khi VAD mở): `[NC-01] vad rms=2400 noise=310 -> bat_den 0.91 [b=0.91 t=0.04 d=0.02 u=0.02 n=0.01] (18ms+25ms, tran 0)`
+
+| Độ đo | Ý nghĩa | Cách tính / Ngưỡng trong `nc01_voice.cpp` |
+|---|---|---|
+| **`vad`** / **`idle`** | Trạng thái của **VAD** (Voice Activity Detection). `vad` là đang nghi có tiếng nói nên chạy AI; `idle` là đang im lặng, bỏ qua AI để tiết kiệm CPU. | Mở khi `rms > 2.0 * noise` và `rms > 180` (`VAD_K = 2.0`, `VAD_RMS_MIN = 180`). |
+| **`rms`** | **Root Mean Square** — độ lớn (năng lượng) âm thanh của lát 250 ms mới nhất. Giá trị càng cao thì âm thanh càng to. | $\text{RMS} = \sqrt{\frac{1}{4000}\sum_{i=0}^{3999} x_i^2}$ trên biên độ PCM 16-bit `[-32768, 32767]`. |
+| **`noise`** | **Độ ồn nền ước lượng** của môi trường xung quanh, làm mốc so sánh động để VAD tự thích nghi khi phòng ồn hoặc yên tĩnh. | Đo trung bình 1 giây đầu sau warmup, cập nhật mượt lúc im lặng: `0.95 * noise + 0.05 * rms`. |
+| **`thr`** *(log `idle`)* | **Ngưỡng kích hoạt VAD** (Threshold): `rms` phải vượt mốc này mới gọi AI. | `max(2.0 * noise, 180)`. |
+| **`<nhãn> <xác suất>`** | **Nhãn dự đoán cao nhất** (`NC01_LABELS[bestIdx]`) và **độ tự tin** (`0.00`–`1.00`) của mô hình DS-CNN cho cửa sổ 1 giây hiện tại. | Giải lượng tử hoá đầu ra Softmax `int8`. Kích hoạt lệnh khi 1 lát `>= 0.88` hoặc 2 lát liên tiếp cùng lệnh trung bình `>= 0.72`. |
+| **`[b= t= d= u= n=]`** | Xác suất chi tiết của cả 5 lớp (tổng ≈ `1.00`): `b` = `bat_den`, `t` = `tat_den`, `d` = `doi_mau`, `u` = `unknown`, `n` = `noise`. | In trực tiếp từ mảng `probs[0..4]` sau mỗi lần `Invoke()`. |
+| **`feat` (`18ms`)** | Thời gian **trích xuất đặc trưng** (biến 16.000 mẫu âm thanh thành ảnh phổ Log-Mel `49×40` bằng FFT rồi CMVN + lượng tử hoá `int8`). | `nc01FeaturesComputeWindow()` + `nc01FeaturesQuantize()`. |
+| **`invoke` (`25ms`)** | Thời gian **suy luận mạng AI** (chạy mô hình DS-CNN int8 qua TensorFlow Lite Micro). | `interpreter.Invoke()`. Tổng `feat + invoke` phải `< 250 ms` để kịp thời gian thực. |
+| **`tran`** | **Số gói âm thanh bị tràn** (`streamOverflowCount`) cộng dồn từ lúc bật nguồn — xảy ra khi `audioStream` đầy mà `inferTask` chưa kịp đọc. | Tăng trong `micTask()`. Lý tưởng luôn bằng `0`; nếu tăng liên tục nghĩa là CPU xử lý không kịp. |
 
 ---
 

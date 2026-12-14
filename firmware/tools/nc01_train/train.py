@@ -42,7 +42,7 @@ def build_dscnn(channels: tuple[int, int, int] = (16, 32, 64)) -> tf.keras.Model
     x = tf.keras.layers.ReLU()(x)
 
     x = tf.keras.layers.GlobalAveragePooling2D()(x)
-    x = tf.keras.layers.Dropout(0.3)(x)
+    x = tf.keras.layers.Dropout(0.2)(x)
     outputs = tf.keras.layers.Dense(len(LABELS), activation="softmax")(x)
     return tf.keras.Model(inputs, outputs, name=f"dscnn_{c1}_{c2}_{c3}")
 

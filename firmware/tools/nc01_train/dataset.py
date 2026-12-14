@@ -1,6 +1,7 @@
 """Dataset loading, stratified split, and audio/SpecAugment for NC-01."""
 from __future__ import annotations
 
+from collections import Counter
 from pathlib import Path
 import numpy as np
 import soundfile as sf
@@ -116,13 +117,13 @@ def augment_waveform(
         x = x * (10.0 ** (gain_db / 20.0))
         return np.clip(x, -1.0, 1.0).astype(np.float32)
 
-    # Wider pitch & speed perturbation on speech classes to generalize across speakers
-    if rng.random() < 0.75:
-        rate = float(rng.uniform(0.85, 1.15))
+    # Moderate pitch & speed perturbation on speech classes (2 real speakers available)
+    if rng.random() < 0.70:
+        rate = float(rng.uniform(0.90, 1.10))
         if abs(rate - 1.0) > 0.02:
             x = librosa.effects.time_stretch(x, rate=rate)
-    if rng.random() < 0.80:
-        n_steps = float(rng.uniform(-4.0, 4.0))
+    if rng.random() < 0.70:
+        n_steps = float(rng.uniform(-2.5, 2.5))
         if abs(n_steps) > 0.25:
             x = librosa.effects.pitch_shift(x, sr=SAMPLE_RATE, n_steps=n_steps)
 
@@ -188,7 +189,7 @@ def build_splits(
     seed: int = 42,
 ) -> dict[str, tuple[np.ndarray, np.ndarray]]:
     """Return train/val/test feature tensors (N, 49, 40, 1) and labels."""
-    audios, y_all, _ = load_raw_dataset()
+    audios, y_all, paths = load_raw_dataset()
 
     # Cảnh báo nhanh nếu tập dữ liệu có file bị clipping nặng (>= 10 mẫu chạm biên ±0.99)
     clipped_by_label: dict[str, int] = {}
@@ -200,11 +201,15 @@ def build_splits(
     if clipped_by_label:
         print(f"[WARN] Phat hien file bi clipping (vo tieng): {clipped_by_label} (chay check_dataset.py de xem chi tiet)")
 
+    speakers = [p.stem.split(".")[1] if len(p.stem.split(".")) >= 2 else "unknown" for p in paths]
+    pair_keys = np.array([f"{int(y)}_{s}" for y, s in zip(y_all, speakers)])
+    strat_keys = pair_keys if min(Counter(pair_keys).values()) >= 4 else y_all
+
     sss1 = StratifiedShuffleSplit(n_splits=1, test_size=0.30, random_state=seed)
-    train_idx, temp_idx = next(sss1.split(np.zeros(len(y_all)), y_all))
+    train_idx, temp_idx = next(sss1.split(np.zeros(len(y_all)), strat_keys))
 
     sss2 = StratifiedShuffleSplit(n_splits=1, test_size=0.50, random_state=seed)
-    val_rel, test_rel = next(sss2.split(np.zeros(len(temp_idx)), y_all[temp_idx]))
+    val_rel, test_rel = next(sss2.split(np.zeros(len(temp_idx)), strat_keys[temp_idx]))
     val_idx = temp_idx[val_rel]
     test_idx = temp_idx[test_rel]
 

@@ -9,12 +9,12 @@
     ],
     "params": 4101,
     "val_acc": 0.875,
-    "test_acc_float": 0.7916666666666666,
-    "test_acc_int8": 0.8333333333333334,
+    "test_acc_float": 0.8958333333333334,
+    "test_acc_int8": 0.9166666666666666,
     "tflite_size_bytes": 14528,
     "quant_info": {
-      "input_scale": 0.10568133741617203,
-      "input_zero_point": 15,
+      "input_scale": 0.08882199972867966,
+      "input_zero_point": 8,
       "output_scale": 0.00390625,
       "output_zero_point": -128
     },
@@ -27,39 +27,39 @@
     ],
     "confusion_matrix": [
       [
-        5,
-        0,
-        0,
-        0,
-        0
-      ],
-      [
+        8,
         1,
-        4,
         0,
-        0,
+        1,
         0
       ],
       [
         0,
+        10,
         0,
-        6,
-        0,
+        1,
         0
       ],
       [
         0,
         0,
+        9,
         1,
-        4,
         0
       ],
       [
         0,
-        1,
         0,
-        1,
-        1
+        0,
+        11,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        6
       ]
     ]
   },
@@ -68,16 +68,16 @@
       "name": "dscnn_16_32_64_B",
       "params": 4101,
       "val_acc": 0.875,
-      "test_acc_float": 0.7916666666666666,
-      "test_acc_int8": 0.8333333333333334,
+      "test_acc_float": 0.8958333333333334,
+      "test_acc_int8": 0.9166666666666666,
       "tflite_size_bytes": 14528
     },
     {
       "name": "dscnn_8_16_32_B",
       "params": 1413,
-      "val_acc": 0.7916666666666666,
-      "test_acc_float": 0.75,
-      "test_acc_int8": 0.75,
+      "val_acc": 0.8541666666666666,
+      "test_acc_float": 0.7916666666666666,
+      "test_acc_int8": 0.7916666666666666,
       "tflite_size_bytes": 9944
     }
   ]
