@@ -71,19 +71,23 @@ static void renderRingLocked() {
         uint8_t b = c & 0xFF;
         ring.fill(ring.Color(r, g, b));
     } else {
-        ring.clear();
+        ring.fill(0);
     }
     ring.show();
+    if (!ledOn) {
+        delayMicroseconds(100);
+        ring.show();
+    }
 }
 
 static void flashFeedback() {
     xSemaphoreTake(ringLock, portMAX_DELAY);
     bool wasOn = ledOn;
-    ring.fill(ring.Color(255, 255, 255));
+    ring.fill(ring.Color(120, 120, 120));
     ring.show();
     xSemaphoreGive(ringLock);
 
-    vTaskDelay(pdMS_TO_TICKS(90));
+    vTaskDelay(pdMS_TO_TICKS(80));
 
     xSemaphoreTake(ringLock, portMAX_DELAY);
     ledOn = wasOn;
@@ -120,7 +124,9 @@ static void applyCommand(int cmdIdx) {
     xSemaphoreGive(ringLock);
 
     if (changed) {
-        flashFeedback();
+        if (cmdIdx != 1) {  // Không chớp trắng khi tắt đèn để tránh sụt áp / kẹt màu WS2812
+            flashFeedback();
+        }
         Serial.printf("[NC-01] Lenh: %s -> LED %s (%s)\n",
                       NC01_LABELS[cmdIdx], ledOn ? "BAT" : "TAT", PALETTE[colorIndex].hex);
     }
