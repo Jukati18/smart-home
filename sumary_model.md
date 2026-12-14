@@ -92,7 +92,7 @@ Model trong `firmware/tools/nc01_train/train.py` dùng kiến trúc **DS-CNN** (
 | 4 | `DepthwiseConv2D(3×3, stride 1)` + BN + ReLU | `13 × 10 × 32` | Học tổ hợp âm tiết, thanh điệu dài hơn |
 | 5 | `Conv2D(64, 1×1)` + BN + ReLU | `13 × 10 × 64` | Tổng hợp thành 64 đặc trưng mức cao |
 | 6 | `GlobalAveragePooling2D` | `64` | Lấy trung bình toàn ảnh thành 1 vector 64 chiều |
-| 7 | `Dropout(0.3)` *(chỉ khi train)* | `64` | Chống học thuộc (overfitting) |
+| 7 | `Dropout(0.2)` *(chỉ khi train)* | `64` | Chống học thuộc (overfitting) |
 | 8 | `Dense(5)` + `Softmax` | `5` | Xuất xác suất cho 5 nhãn |
 
 - **Tổng số tham số:** `4.101` (bản đầy đủ `16-32-64`).
@@ -103,14 +103,14 @@ Model trong `firmware/tools/nc01_train/train.py` dùng kiến trúc **DS-CNN** (
 
 ## 4. Quy trình Train & Tăng cường dữ liệu (Augmentation)
 
-Vì dữ liệu thu thật ban đầu còn ít, `firmware/tools/nc01_train/dataset.py` tạo thêm **24 bản biến thể** cho mỗi file trong tập train:
+Bộ dữ liệu hiện có **320 mẫu thu thật** từ **2 người nói** (`viet`: 160 mẫu, `von`: 160 mẫu, cân bằng 50/50 trên cả 5 nhãn), được chia `train / val / test` (`70% / 15% / 15%`) **stratify theo cặp `(label, speaker)`** và chuẩn hoá RMS giọng nói (`normalize_speech_rms`) trước khi augment. `firmware/tools/nc01_train/dataset.py` tạo thêm **24 bản biến thể** cho mỗi file trong tập train:
 
 - **Với các lớp giọng nói (`bat_den`, `tat_den`, `doi_mau`, `unknown`):**
-  - **Pitch shift (`±4` nửa cung):** Giả lập giọng trầm/bổng của nhiều người nói khác nhau.
-  - **Time stretch (`0.85–1.15×`):** Giả lập nói nhanh hoặc nói chậm.
+  - **Pitch shift (`±2.5` nửa cung):** Giả lập biến thiên cao độ giọng nói mà không làm méo thanh điệu tiếng Việt.
+  - **Time stretch (`0.90–1.10×`):** Giả lập nói nhanh hoặc nói chậm.
   - **Time shift (`±320 ms`):** Giả lập câu nói rơi lệch tâm trong cửa sổ trượt 1 giây.
   - **Volume gain (`-18` đến `+4 dB`, giới hạn tránh clip):** Giả lập khoảng cách đứng gần/xa mic.
-  - **Trộn nhiễu nền (`SNR 2–22 dB`):** Giả lập quạt, tiếng phòng thực tế.
+  - **Trộn nhiễu nền (`SNR 2–22 dB`):** Trộn ngẫu nhiên từ pool `noise` của cả 2 môi trường phòng (yên tĩnh & có tiếng nền).
   - **SpecAugment:** Che ngẫu nhiên tối đa 5 dải tần và 5 khung thời gian trên ảnh phổ để chống học thuộc.
 - **Với lớp `noise`:**
   - Vì CMVN triệt tiêu việc chỉ tăng/giảm âm lượng, lớp `noise` được **trộn ngẫu nhiên 2 file noise**, đảo ngược thời gian, đổi cao độ nhẹ (`±3` nửa cung) và cộng thêm nhiễu trắng để đa dạng phổ nền.
@@ -196,10 +196,13 @@ Từ lúc nói dứt câu đến lúc LED đổi màu thường mất **`0,2 –
    - `PubSubClient` (MQTT) không thread-safe nên `inferTask` chỉ bật cờ `lightDirty`, để `voiceLoop()` ở Core 1 publish khi có mạng → **mất mạng đèn vẫn điều khiển bình thường**.
 5. **Làm sao tránh kích hoạt giả và tránh bật lặp 2 lần trên 1 câu nói?**
    - 3 lớp bảo vệ: **VAD** (im lặng không chạy model) → **ngưỡng 2 nhánh** (1 lát `>= 0.88` hoặc 2 lát 250 ms liên tiếp trung bình `>= 0.72`) → **khoá `REFRACTORY_MS = 1500 ms`** sau mỗi lệnh.
-6. **Hạn chế hiện tại & cách trả lời trung thực nếu giảng viên hỏi:**
-   - Bộ dữ liệu hiện mới thu 160 mẫu từ **1 người nói (`von`)**, riêng `bat_den` có 22/35 file bị rè/clip và `noise` mới có 19 mẫu.
-   - Đã khắc phục tạm bằng augment rộng hơn (`pitch_shift ±4` nửa cung, `time_stretch`, đa dạng hoá phổ `noise`), nâng tỷ lệ nhận trên giọng giả lập `±3` nửa cung từ `12,5%` lên `69–75%`. Hướng cải thiện rõ ràng: thu thêm giọng các thành viên khác (`tung`, `viet`), thu lại `bat_den` không clip và thu thêm file `continuous` để đo báo giả theo giờ (FA/h).
-   - **F1-score hiện tại (tập test 24 mẫu):** phân loại 5 lớp thuần đạt Macro F1 = `0.7864` (riêng 3 lệnh: `0.8774`); mô phỏng Sliding Window giống firmware đạt Macro F1 3 lệnh = `0.9697`, Trigger F1 = `0.9677` (`TP=15/16, FP=0/8`).
+6. **Kết quả hiện tại, hạn chế & cách trả lời trung thực nếu giảng viên hỏi:**
+   - **Dữ liệu hiện tại:** **320 mẫu** từ **2 người nói** (`viet` 160 mẫu sạch 0% clip + `von` 160 mẫu, cân bằng 35/35/35/36/19 mỗi người); kiểm tra chất lượng bằng `check_dataset.py` và biểu đồ EDA trong `firmware/tools/nc01_train/reports/eda/`.
+   - **Kết quả bản Int8 mới nhất (tập test 48 mẫu, 24 `viet` + 24 `von`):**
+     - Phân loại 5 lớp thuần: **Int8 Test Accuracy = `91,67%`** (44/48, không giảm so với Float `89,58%`), **5-class Macro F1 = `0,9251`**, **3-cmd Macro F1 = `0,9151`** (`viet`: `87,5%`, `von`: `95,8%`).
+     - **0 ca `tat_den` bị đoán nhầm thành `bat_den`**, **100% đúng trên `unknown` (11/11) và `noise` (6/6)**.
+     - Mô phỏng **Sliding Window giống firmware** (sóng thô 250 ms hop, `single >= 0.88` / `pair >= 0.72`): **Trigger F1 = `0,8966`** (`Precision = 96,3%`, `Recall = 83,9%`, `TP = 26/31`, **0/17 báo giả** trên `unknown`/`noise`).
+   - **Hạn chế còn tồn đọng & hướng cải thiện:** Riêng `bat_den.von` vẫn còn 22/35 file bị clip/vỡ tiếng, dữ liệu mới có 2 người nói (chưa có thành viên thứ 3 `tung`) và chưa có ghi âm liên tục `continuous` (10–15 phút TV/hội thoại) để đo tỷ lệ báo giả theo giờ (`FA/h`). Hướng cải thiện tiếp theo là thu thêm giọng `tung`, thu lại `bat_den.von` không clip và bổ sung ghi âm liên tục.
 
 ---
 
