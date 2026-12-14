@@ -1,5 +1,4 @@
 // Login / register page (no menu links). NC-10 (Viet); the forms themselves are NC-09 (K' Von)
-// CHANGED: show ONE form at a time and switch with a link, instead of two forms side by side
 import { useState } from "react";
 import { LoginForm, RegisterForm } from "../features/NC-09_tai-khoan/AuthForms";
 
