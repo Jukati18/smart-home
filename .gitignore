@@ -16,8 +16,6 @@ checklist.md
 
 # NC-11 worker Python
 worker/.venv
-worker/models/*.joblib
-worker/models/model_meta.json
 worker/reports
 __pycache__
 

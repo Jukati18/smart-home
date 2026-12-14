@@ -1,0 +1,92 @@
+{
+  "version": "2026-12-06T16:12Z",
+  "source": "csv",
+  "dataRange": [
+    "2026-12-03T09:57:00+00:00",
+    "2026-12-05T12:40:00+00:00"
+  ],
+  "nSamples": {
+    "train": 2038,
+    "test": 826,
+    "final": 2954
+  },
+  "features": [
+    "d1",
+    "d5",
+    "d10",
+    "d15",
+    "d30",
+    "d60",
+    "std15",
+    "dh15"
+  ],
+  "useHourFeatures": false,
+  "alpha": 1000.0,
+  "cvMae": 0.155,
+  "horizons": {
+    "5": {
+      "mae": 0.0719,
+      "rmse": 0.1364,
+      "baselineMae": 0.0662,
+      "trendMae": 0.0797,
+      "skill": -0.0861,
+      "sigma": 0.1364
+    },
+    "10": {
+      "mae": 0.1108,
+      "rmse": 0.226,
+      "baselineMae": 0.1015,
+      "trendMae": 0.1334,
+      "skill": -0.091,
+      "sigma": 0.2258
+    },
+    "15": {
+      "mae": 0.1441,
+      "rmse": 0.3214,
+      "baselineMae": 0.1319,
+      "trendMae": 0.1896,
+      "skill": -0.0922,
+      "sigma": 0.3211
+    },
+    "20": {
+      "mae": 0.1792,
+      "rmse": 0.4105,
+      "baselineMae": 0.1625,
+      "trendMae": 0.2546,
+      "skill": -0.1025,
+      "sigma": 0.4101
+    },
+    "25": {
+      "mae": 0.2078,
+      "rmse": 0.4724,
+      "baselineMae": 0.1895,
+      "trendMae": 0.319,
+      "skill": -0.0965,
+      "sigma": 0.4716
+    },
+    "30": {
+      "mae": 0.2334,
+      "rmse": 0.5106,
+      "baselineMae": 0.2137,
+      "trendMae": 0.3746,
+      "skill": -0.0917,
+      "sigma": 0.5093
+    }
+  },
+  "summary": {
+    "mae30": 0.2334,
+    "baselineMae30": 0.2137,
+    "skill30": -0.0917,
+    "betterThanBaseline": false
+  },
+  "coefficients30": {
+    "d1": 0.25913,
+    "d5": 0.38601,
+    "d10": 0.17999,
+    "d15": 0.07712,
+    "d30": -0.00831,
+    "d60": -0.01223,
+    "std15": -0.47971,
+    "dh15": 0.04962
+  }
+}

@@ -37,7 +37,7 @@ Thường thì không cần tạo `worker/.env`.
 | `python report.py` | Xuất 3 ảnh PNG vào `reports/` cho slide |
 | `python check_features.py` | Kiểm tra đặc trưng không dùng dữ liệu tương lai |
 
-Model và ảnh **không commit**. Mỗi máy tự chạy `train.py`, mất vài giây.
+Ảnh trong `reports/` **không commit** (tự sinh bằng `report.py`). Model trong `models/` đã được commit sẵn để chạy ngay `run.py`; khi có dữ liệu mới, chạy lại `train.py` để cập nhật.
 
 ## Cách model hoạt động
 
