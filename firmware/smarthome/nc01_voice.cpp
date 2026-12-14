@@ -25,11 +25,11 @@
 #define MIC_SHIFT 14
 #define I2S_CHUNK_SAMPLES 256
 #define HOP_SAMPLES 4000          // 250 ms ở 16 kHz
-#define VAD_K 2.8f
-#define VAD_RMS_MIN 250.0f
+#define VAD_K 2.0f
+#define VAD_RMS_MIN 180.0f
 #define VAD_HANGOVER_HOPS 4       // 4 x 250 ms = 1 giây
-#define PROB_PAIR_AVG_MIN 0.82f
-#define PROB_SINGLE_MIN 0.95f
+#define PROB_PAIR_AVG_MIN 0.72f
+#define PROB_SINGLE_MIN 0.88f
 #define REFRACTORY_MS 1500
 #define TENSOR_ARENA_SIZE (36 * 1024)
 
@@ -196,11 +196,11 @@ static void micTask(void*) {
 
         size_t needBytes = (size_t)n * sizeof(int16_t);
         if (xStreamBufferSpacesAvailable(audioStream) < needBytes) {
-            int16_t discard[I2S_CHUNK_SAMPLES];
-            xStreamBufferReceive(audioStream, discard, needBytes, 0);
+            // Chỉ có 1 consumer (inferTask) được gọi xStreamBufferReceive; producer chỉ bỏ gói mới khi đầy.
             streamOverflowCount++;
+        } else {
+            xStreamBufferSend(audioStream, pcmBuf, needBytes, 0);
         }
-        xStreamBufferSend(audioStream, pcmBuf, needBytes, 0);
     }
 }
 
@@ -243,7 +243,9 @@ static void inferTask(void*) {
     memset(pcmWindow, 0, sizeof(pcmWindow));
 
     float noiseRms = 0.0f;
-    int calibHops = 4;            // 1 giây đầu đo mức ồn nền thật của phòng
+    int warmupHops = 2;           // bỏ 500 ms đầu để bộ lọc DC của INMP441 ổn định
+    int calibHops = 4;            // 1 giây tiếp theo đo mức ồn nền thật của phòng
+    int idleHops = 0;
     int hangover = 0;
     int activeHops = 0;
     int prevCmd = -1;
@@ -270,6 +272,10 @@ static void inferTask(void*) {
         }
         float rms = sqrtf((float)(sumSq / HOP_SAMPLES));
 
+        if (warmupHops > 0) {
+            warmupHops--;
+            continue;
+        }
         if (calibHops > 0) {
             noiseRms = (noiseRms == 0.0f) ? rms : (0.5f * noiseRms + 0.5f * rms);
             calibHops--;
@@ -280,6 +286,7 @@ static void inferTask(void*) {
         if (speech) {
             hangover = VAD_HANGOVER_HOPS;
             activeHops++;
+            idleHops = 0;
             // Nếu VAD mở liên tục quá 5 giây (20 lát) -> nền phòng đã ồn lên, cập nhật lại noiseRms
             if (activeHops > 20) {
                 noiseRms = 0.90f * noiseRms + 0.10f * rms;
@@ -287,11 +294,20 @@ static void inferTask(void*) {
         } else if (hangover > 0) {
             hangover--;
             activeHops = 0;
+            idleHops = 0;
         } else {
             activeHops = 0;
             noiseRms = 0.95f * noiseRms + 0.05f * rms;
             prevCmd = -1;
             prevProb = 0.0f;
+#ifdef NC01_DEBUG
+            if (++idleHops >= 20) {
+                idleHops = 0;
+                Serial.printf("[NC-01] idle rms=%.0f noise=%.0f thr=%.0f (tran %lu)\n",
+                              rms, noiseRms, fmaxf(VAD_K * noiseRms, VAD_RMS_MIN),
+                              (unsigned long)streamOverflowCount);
+            }
+#endif
             continue;
         }
 
@@ -322,8 +338,10 @@ static void inferTask(void*) {
 
         int bestIdx = 0;
         float bestProb = -1.0f;
+        float probs[NC01_NUM_LABELS];
         for (int c = 0; c < NC01_NUM_LABELS; ++c) {
             float p = (output->data.int8[c] - output->params.zero_point) * output->params.scale;
+            probs[c] = p;
             if (p > bestProb) {
                 bestProb = p;
                 bestIdx = c;
@@ -331,8 +349,9 @@ static void inferTask(void*) {
         }
 
 #ifdef NC01_DEBUG
-        Serial.printf("[NC-01] vad rms=%.0f noise=%.0f -> %s %.2f (feat %lu ms, invoke %lu ms, tran %lu)\n",
+        Serial.printf("[NC-01] vad rms=%.0f noise=%.0f -> %s %.2f [b=%.2f t=%.2f d=%.2f u=%.2f n=%.2f] (%lums+%lums, tran %lu)\n",
                       rms, noiseRms, NC01_LABELS[bestIdx], bestProb,
+                      probs[0], probs[1], probs[2], probs[3], probs[4],
                       (unsigned long)featMs, (unsigned long)invokeMs, (unsigned long)streamOverflowCount);
 #endif
 

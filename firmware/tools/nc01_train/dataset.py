@@ -78,29 +78,54 @@ def augment_waveform(
     """Apply time shift, speed, pitch, volume, and background noise augmentation."""
     x = audio.copy()
 
-    # Pitch & speed perturbation on speech classes
-    if label_name != "noise" and rng.random() < 0.7:
-        rate = float(rng.uniform(0.90, 1.10))
+    if label_name == "noise":
+        # Under CMVN (norm=B), pure volume scaling cancels out, so diversify noise spectrum.
+        x = random_crop_1s(x, rng, max_shift_ms=400)
+        if rng.random() < 0.5:
+            x = x[::-1].copy()
+        if noise_pool and rng.random() < 0.7:
+            n2 = random_crop_1s(noise_pool[int(rng.integers(0, len(noise_pool)))], rng, max_shift_ms=400)
+            mix = float(rng.uniform(0.2, 0.8))
+            x = (1.0 - mix) * x + mix * n2
+        if rng.random() < 0.4:
+            n_steps = float(rng.uniform(-3.0, 3.0))
+            if abs(n_steps) > 0.3:
+                x = librosa.effects.pitch_shift(x, sr=SAMPLE_RATE, n_steps=n_steps)
+        if rng.random() < 0.4:
+            rms = float(np.sqrt(np.mean(x * x)) + 1e-6)
+            white = rng.normal(0.0, rms * float(rng.uniform(0.1, 0.5)), size=len(x)).astype(np.float32)
+            x = x + white
+        gain_db = float(rng.uniform(-12.0, 3.0))
+        x = x * (10.0 ** (gain_db / 20.0))
+        return np.clip(x, -1.0, 1.0).astype(np.float32)
+
+    # Wider pitch & speed perturbation on speech classes to generalize across speakers
+    if rng.random() < 0.75:
+        rate = float(rng.uniform(0.85, 1.15))
         if abs(rate - 1.0) > 0.02:
             x = librosa.effects.time_stretch(x, rate=rate)
-    if label_name != "noise" and rng.random() < 0.7:
-        n_steps = float(rng.uniform(-2.0, 2.0))
-        if abs(n_steps) > 0.2:
+    if rng.random() < 0.80:
+        n_steps = float(rng.uniform(-4.0, 4.0))
+        if abs(n_steps) > 0.25:
             x = librosa.effects.pitch_shift(x, sr=SAMPLE_RATE, n_steps=n_steps)
 
-    x = random_crop_1s(x, rng, max_shift_ms=250)
+    x = random_crop_1s(x, rng, max_shift_ms=320)
 
-    # Volume gain: -18 dB to +6 dB
-    gain_db = float(rng.uniform(-18.0, 6.0))
-    x = x * (10.0 ** (gain_db / 20.0))
+    # Volume gain: -18 dB to +4 dB, avoiding extra artificial clipping
+    gain_db = float(rng.uniform(-18.0, 4.0))
+    gain = 10.0 ** (gain_db / 20.0)
+    peak = float(np.max(np.abs(x)) + 1e-8)
+    if peak * gain > 0.98:
+        gain = min(gain, 0.98 / peak)
+    x = x * gain
 
-    # Mix background noise (SNR 0..20 dB)
-    if noise_pool and label_name != "noise" and rng.random() < 0.65:
+    # Mix background noise (SNR 2..22 dB)
+    if noise_pool and rng.random() < 0.65:
         n_wav = noise_pool[int(rng.integers(0, len(noise_pool)))]
         n_seg = random_crop_1s(n_wav, rng, max_shift_ms=400)
         sig_rms = float(np.sqrt(np.mean(x * x)) + 1e-8)
         noi_rms = float(np.sqrt(np.mean(n_seg * n_seg)) + 1e-8)
-        snr_db = float(rng.uniform(2.0, 20.0))
+        snr_db = float(rng.uniform(2.0, 22.0))
         target_noi_rms = sig_rms / (10.0 ** (snr_db / 20.0))
         x = x + n_seg * (target_noi_rms / noi_rms)
 

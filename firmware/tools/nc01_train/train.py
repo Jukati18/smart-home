@@ -178,8 +178,8 @@ def train_one(
         metrics=["accuracy"],
     )
     callbacks = [
-        tf.keras.callbacks.EarlyStopping(monitor="val_accuracy", patience=10, restore_best_weights=True, mode="max"),
-        tf.keras.callbacks.ReduceLROnPlateau(monitor="val_loss", factor=0.5, patience=4, min_lr=1e-4),
+        tf.keras.callbacks.EarlyStopping(monitor="val_loss", patience=12, restore_best_weights=True, mode="min"),
+        tf.keras.callbacks.ReduceLROnPlateau(monitor="val_loss", factor=0.5, patience=5, min_lr=1e-4),
     ]
     history = model.fit(
         x_train,
@@ -192,6 +192,7 @@ def train_one(
         verbose=0,
     )
 
+    val_loss = float(model.evaluate(x_val, y_val, verbose=0)[0])
     val_pred = np.argmax(model.predict(x_val, verbose=0), axis=1)
     test_pred_float = np.argmax(model.predict(x_test, verbose=0), axis=1)
     val_acc = float(accuracy_score(y_val, val_pred))
@@ -207,6 +208,7 @@ def train_one(
         "normalize_window": normalize_window,
         "channels": channels,
         "params": int(model.count_params()),
+        "val_loss": val_loss,
         "val_acc": val_acc,
         "test_acc_float": test_acc_float,
         "test_acc_int8": test_acc_int8,
@@ -221,8 +223,8 @@ def train_one(
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--epochs", type=int, default=45)
-    parser.add_argument("--aug", type=int, default=20)
+    parser.add_argument("--epochs", type=int, default=60)
+    parser.add_argument("--aug", type=int, default=24)
     parser.add_argument("--norm", choices=["A", "B", "both"], default="B")
     args = parser.parse_args()
 
@@ -256,7 +258,7 @@ def main() -> None:
             )
             results.append(res)
 
-    best = max(results, key=lambda r: (r["test_acc_int8"], r["val_acc"], -r["tflite_size_bytes"]))
+    best = max(results, key=lambda r: (r["val_acc"], -r["val_loss"], -r["tflite_size_bytes"]))
     print(f"\n>>> Best model: {best['name']} (int8 test_acc={best['test_acc_int8']:.3f}, size={best['tflite_size_bytes']} bytes)")
     print("Confusion matrix (rows=true, cols=pred):")
     print(best["cm"])

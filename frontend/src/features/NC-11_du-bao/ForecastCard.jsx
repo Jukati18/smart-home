@@ -22,12 +22,6 @@ export default function ForecastCard() {
       <>
         <p className="big">{fmt1(f.base.temperature)}°C {arrow} {fmt1(p.predicted)}°C</p>
         <p className="muted">Lúc {hhmm(p.ts)}, khả năng trong khoảng {fmt1(p.low)}–{fmt1(p.high)}°C</p>
-        <p className="muted nc11-small">
-          {live
-            ? <>Sai số 24 giờ qua: {fmt2(live.mae)}°C (đoán giữ nguyên: {fmt2(live.baselineMae)}°C)</>
-            : <>Sai số khi kiểm thử: {fmt2(f.model.mae30)}°C (đoán giữ nguyên: {fmt2(f.model.baselineMae30)}°C)</>}
-        </p>
-        {!f.model.betterThanBaseline && <p className="nc11-warn">Độ tin cậy thấp: model chưa tốt hơn cách đoán giữ nguyên, cần thêm dữ liệu.</p>}
       </>
     );
   }

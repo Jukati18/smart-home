@@ -9,12 +9,12 @@
     ],
     "params": 4101,
     "val_acc": 0.875,
-    "test_acc_float": 0.875,
-    "test_acc_int8": 0.875,
+    "test_acc_float": 0.7916666666666666,
+    "test_acc_int8": 0.8333333333333334,
     "tflite_size_bytes": 14528,
     "quant_info": {
-      "input_scale": 0.10965156555175781,
-      "input_zero_point": 16,
+      "input_scale": 0.10568133741617203,
+      "input_zero_point": 15,
       "output_scale": 0.00390625,
       "output_zero_point": -128
     },
@@ -34,10 +34,10 @@
         0
       ],
       [
-        0,
+        1,
         4,
         0,
-        1,
+        0,
         0
       ],
       [
@@ -50,8 +50,8 @@
       [
         0,
         0,
-        0,
-        5,
+        1,
+        4,
         0
       ],
       [
@@ -68,14 +68,14 @@
       "name": "dscnn_16_32_64_B",
       "params": 4101,
       "val_acc": 0.875,
-      "test_acc_float": 0.875,
-      "test_acc_int8": 0.875,
+      "test_acc_float": 0.7916666666666666,
+      "test_acc_int8": 0.8333333333333334,
       "tflite_size_bytes": 14528
     },
     {
       "name": "dscnn_8_16_32_B",
       "params": 1413,
-      "val_acc": 0.8333333333333334,
+      "val_acc": 0.7916666666666666,
       "test_acc_float": 0.75,
       "test_acc_int8": 0.75,
       "tflite_size_bytes": 9944
