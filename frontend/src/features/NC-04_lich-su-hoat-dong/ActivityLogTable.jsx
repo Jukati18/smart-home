@@ -1,5 +1,4 @@
 // NC-04 (Viet): activity log table (Time | Device | Event | Source) with pagination
-// CHANGED: pager moved to the card header ("‹ 1 / 1 ›") to match the wireframe
 import { useState } from "react";
 import Card from "../../components/Card";
 import useApi from "../../hooks/useApi";
