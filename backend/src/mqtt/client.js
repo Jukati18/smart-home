@@ -19,7 +19,11 @@ export function connectMqtt(onMessage) {
             config.topics.deviceStatus,
         ]);
     });
-    client.on("message", (topic, payload, packet) => onMessage(topic, payload.toString(), packet));
+    // Lớp chắn cuối: một handler lỗi chỉ in log, không làm sập cả backend
+    client.on("message", (topic, payload, packet) => {
+        try { onMessage(topic, payload.toString(), packet); }
+        catch (e) { console.error(`[MQTT] lỗi xử lý topic ${topic}:`, e.message); }
+    });
     client.on("error", (err) => console.error("[MQTT] lỗi:", err.message));
     return client; // sau này Tùng/K' Vớn dùng client.publish(...) để gửi lệnh quạt/rèm
 }

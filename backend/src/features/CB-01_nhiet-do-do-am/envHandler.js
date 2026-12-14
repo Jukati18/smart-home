@@ -7,8 +7,8 @@ export function handleEnv(raw, broadcast) {
     let data;
     try { data = JSON.parse(raw); } catch { console.warn("[CB-01] JSON sai:", raw); return; }
 
-    // Kiểm tra dữ liệu hợp lệ trước khi dùng (DHT22 đôi khi gửi lỗi)
-    if (typeof data.temperature !== "number" || typeof data.humidity !== "number") return;
+    // Kiểm tra dữ liệu hợp lệ trước khi dùng. "?." để payload "null" không làm lỗi
+    if (!Number.isFinite(data?.temperature) || !Number.isFinite(data?.humidity)) return;
 
     const reading = {
         type: "env",
