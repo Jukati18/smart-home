@@ -20,7 +20,7 @@
 #include "topics.h"
 
 // Bật để xem log VAD, xác suất và thời gian suy luận trên Serial Monitor
-// #define NC01_DEBUG
+#define NC01_DEBUG
 
 #define MIC_SHIFT 14
 #define I2S_CHUNK_SAMPLES 256

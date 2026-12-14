@@ -222,7 +222,8 @@ def train_one(
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--epochs", type=int, default=45)
-    parser.add_argument("--aug", type=int, default=18)
+    parser.add_argument("--aug", type=int, default=20)
+    parser.add_argument("--norm", choices=["A", "B", "both"], default="B")
     args = parser.parse_args()
 
     tool_dir = Path(__file__).resolve().parent
@@ -234,8 +235,9 @@ def main() -> None:
     # Generate nc01_features_tables.h first so C and Python share exact Hann & Mel tables
     export_features_header(repo_root / "firmware" / "smarthome" / "nc01_features_tables.h")
 
+    norm_list = (False, True) if args.norm == "both" else (args.norm == "B",)
     results = []
-    for norm in (False, True):
+    for norm in norm_list:
         splits = build_splits(normalize_window=norm, aug_per_sample=args.aug, seed=42)
         # Baseline LogisticRegression on mean log-mel
         x_tr, y_tr = splits["train"]
