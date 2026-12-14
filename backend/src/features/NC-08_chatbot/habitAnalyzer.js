@@ -49,7 +49,10 @@ export async function computeHabits() {
     const curtains = await db.collection("events").find({ type: "curtain", ts: { $gte: since } }).toArray();
     const byPeriod = {};
     for (const e of curtains) {
-        const m = /(\d{1,3})\s*%/.exec(e.event ?? "");
+        const text = e.event ?? "";
+        // Bỏ qua các sự kiện hiệu chuẩn rèm (ví dụ "Gửi lệnh chỉnh khít mép 0% (+50 bước)") để không làm lệch 0%
+        if (/chỉnh khít mép|hiệu chuẩn|mốc 0/i.test(text)) continue;
+        const m = /(\d{1,3})\s*%/.exec(text);
         if (!m) continue;
         const h = vnHour(e.ts);
         const period = Object.keys(PERIODS).find((p) => h >= PERIODS[p][0] && h < PERIODS[p][1]);

@@ -21,6 +21,7 @@ export function getRoomSnapshot() {
         lastSeen: motion?.lastSeen ?? null,
         fanOn: isFanOn(),
         curtain: getCurtainStatus(), // CB-03 (K' Vớn)
+        light: getLatest("light"),   // NC-01 (Tùng): chỉ đọc trạng thái, không có tool điều khiển
     };
 }
 
@@ -43,6 +44,13 @@ export function buildRoomStatus(s) {
         lines.push(`- Rèm: mất kết nối (vị trí gần nhất ${s.curtain.percent}%)`);
     } else {
         lines.push(`- Rèm: đang mở ${s.curtain.percent}%${s.curtain.moving ? " (đang di chuyển)" : ""}`);
+    }
+    if (!s.light) {
+        lines.push("- Đèn LED: chưa rõ trạng thái (điều khiển bằng giọng nói offline trên thiết bị)");
+    } else if (!s.light.on) {
+        lines.push("- Đèn LED: đang tắt (điều khiển bằng giọng nói offline trên thiết bị)");
+    } else {
+        lines.push(`- Đèn LED: đang bật, màu ${s.light.color} (điều khiển bằng giọng nói offline trên thiết bị)`);
     }
     return lines.join("\n");
 }

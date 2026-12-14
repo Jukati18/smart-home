@@ -22,16 +22,17 @@ router.use(["/chat", "/chats"], requireAuth); // NC-09: chỉ chặn đường d
 const MAX_MESSAGE_LENGTH = 500;
 const MAX_TITLE_LENGTH = 60;
 
-// Giới hạn mỗi IP tối đa RATE_LIMIT tin/phút (đếm trong RAM), tránh dùng hết lượt miễn phí của Gemini
+// Giới hạn mỗi người dùng tối đa RATE_LIMIT tin/phút (đếm trong RAM), tránh dùng hết lượt miễn phí của Gemini
 const RATE_LIMIT = 10;
 const RATE_WINDOW_MS = 60 * 1000;
-const recent = new Map(); // ip -> [thời điểm các lần gửi]
+const recent = new Map(); // userId (hoặc ip) -> [thời điểm các lần gửi]
 function rateLimit(req, res, next) {
+    const key = req.user?.id ?? req.ip;
     const now = Date.now();
-    const times = (recent.get(req.ip) ?? []).filter((t) => now - t < RATE_WINDOW_MS);
+    const times = (recent.get(key) ?? []).filter((t) => now - t < RATE_WINDOW_MS);
     if (times.length >= RATE_LIMIT) return res.status(429).json({ error: "Bạn gửi nhanh quá, đợi một chút rồi thử lại nhé." });
     times.push(now);
-    recent.set(req.ip, times);
+    recent.set(key, times);
     next();
 }
 

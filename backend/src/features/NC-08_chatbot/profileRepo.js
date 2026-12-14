@@ -2,6 +2,7 @@
 //   preferences: sở thích người dùng TỰ NÓI RA (chỉ các khóa trong PREFERENCES)
 //   memories:    ghi chú tự do, tối đa MAX_MEMORIES dòng
 //   habits:      thói quen của PHÒNG do habitAnalyzer.js tính (events chưa có userId nên không tách theo người)
+import crypto from "node:crypto";
 import { getDb } from "../../db/mongo.js";
 
 const MAX_MEMORIES = 30;
@@ -98,7 +99,7 @@ export async function addMemory(userId, rawText, source = "chat") {
         return { ok: false, error: `Đã đủ ${MAX_MEMORIES} ghi nhớ, hãy xóa bớt ở tab "Trợ lý nhớ gì về bạn"` };
     }
 
-    const memory = { id: "m" + Date.now().toString(36), text, source, createdAt: new Date() };
+    const memory = { id: "m" + crypto.randomUUID().slice(0, 8), text, source, createdAt: new Date() };
     await profiles().updateOne(
         { _id: userId },
         { $push: { memories: memory }, $set: { updatedAt: new Date() } },

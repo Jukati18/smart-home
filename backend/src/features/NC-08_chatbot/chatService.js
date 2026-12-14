@@ -11,7 +11,7 @@ const MAX_ROUNDS = 3; // chặn trường hợp Gemini gọi tool mãi không d�
 const FALLBACK = "Xin lỗi, mình chưa xử lý được yêu cầu này. Bạn thử hỏi cách khác nhé.";
 
 const SYSTEM_PROMPT = `Bạn là trợ lý SmartHome của một phòng ngủ thông minh. Luôn trả lời bằng tiếng Việt, thân thiện, ngắn gọn.
-- Chỉ trả lời về phòng: nhiệt độ, độ ẩm, hiện diện, quạt, rèm, lịch sử, nhật ký, dự báo nhiệt độ. Câu hỏi ngoài chủ đề thì nói lịch sự là bạn chỉ hỗ trợ về phòng.
+- Chỉ trả lời về phòng: nhiệt độ, độ ẩm, hiện diện, quạt, rèm, đèn LED, lịch sử, nhật ký, dự báo nhiệt độ. Câu hỏi ngoài chủ đề thì nói lịch sự là bạn chỉ hỗ trợ về phòng.
 - Chỉ dùng số liệu trong TÌNH TRẠNG PHÒNG hoặc do công cụ trả về. Không bịa số. Không có dữ liệu thì nói rõ là chưa có dữ liệu.
 - Điều khiển thiết bị: chỉ gọi công cụ khi người dùng yêu cầu rõ ràng, rồi xác nhận kết quả. Công cụ báo lỗi thì nói lại lỗi đó.
   Người dùng chỉ than phiền (ví dụ "nóng quá") thì gợi ý, KHÔNG tự bật thiết bị.
@@ -55,5 +55,7 @@ export async function answer({ userId, history, summary }) {
         }
         contents.push({ role: "user", parts });
     }
-    return { reply: FALLBACK, actions };
+    // Hết MAX_ROUNDS mà lượt cuối vừa chạy tool xong: gọi thêm 1 lần không kèm tools để Gemini tóm tắt kết quả
+    const finalRes = await generate(contents, { systemInstruction });
+    return { reply: finalRes.text?.trim() || FALLBACK, actions };
 }
